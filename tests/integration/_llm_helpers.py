@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from openai import OpenAI
 
 # Use one model across live OpenAI integrations and server-side evaluations.
-LIVE_OPENAI_MODEL = "gpt-5.6-luna"
+LIVE_OPENAI_MODEL = "gpt-6-luna"
 
 # Keep this equal to the deterministic mock service response to detect streaming corruption.
 MOCK_RESPONSE = "This is a mock explanation. Rating: [[5]]"
@@ -25,7 +25,7 @@ class CompletionOptions(TypedDict, total=False):
 
     max_tokens: int
     max_completion_tokens: int
-    reasoning_effort: Literal["low"]
+    reasoning_effort: Literal["medium"]
 
 
 def using_mock_llm() -> bool:
@@ -47,7 +47,7 @@ def get_completion_options(mock_max_tokens: int) -> CompletionOptions:
     """Reserve tokens for reasoning without changing the mock request limits."""
     if using_mock_llm():
         return {"max_tokens": mock_max_tokens}
-    return {"max_completion_tokens": 1024, "reasoning_effort": "low"}
+    return {"max_completion_tokens": 1024, "reasoning_effort": "medium"}
 
 
 def create_live_langchain_client() -> ChatOpenAI:
@@ -55,12 +55,12 @@ def create_live_langchain_client() -> ChatOpenAI:
     # Keep the optional dependency out of test collection.
     from langchain_openai import ChatOpenAI
 
-    # GPT-5 counts reasoning tokens against the completion limit.
+    # Reasoning tokens count against max_completion_tokens.
     return ChatOpenAI(
         model=LIVE_OPENAI_MODEL,
         base_url="https://api.openai.com/v1",
         max_completion_tokens=1024,
-        reasoning_effort="low",
+        reasoning_effort="medium",
     )
 
 

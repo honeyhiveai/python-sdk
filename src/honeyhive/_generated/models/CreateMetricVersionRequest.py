@@ -10,7 +10,7 @@ __all__ = ["CreateMetricVersionRequest"]
 class CreateMetricVersionRequest(BaseModel):
     """
     CreateMetricVersionRequest model
-        Request body for POST /v1/metrics/{metric_id}/versions
+        A new version of a metric: its definition, a message, and whether to deploy it.
     """
 
     model_config = {

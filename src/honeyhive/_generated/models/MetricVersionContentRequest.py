@@ -10,7 +10,7 @@ __all__ = ["MetricVersionContentRequest"]
 class MetricVersionContentRequest(BaseModel):
     """
         MetricVersionContentRequest model
-            Metric definition snapshot accepted by POST /v1/metrics/{metric_id}/versions.
+            Metric definition snapshot for a new metric version.
     Five fields are optional and fall back to server-side defaults when omitted:
     - `description` → `&#34;&#34;`
     - `return_type` → `&#34;float&#34;`

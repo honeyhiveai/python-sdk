@@ -90,9 +90,8 @@ class TestSemanticKernelIntegration:
                     OpenAIChatPromptExecutionSettings,
                 )
 
-                # Semantic Kernel supports low as its smallest reasoning effort.
                 settings = OpenAIChatPromptExecutionSettings(
-                    max_completion_tokens=2048, reasoning_effort="low"
+                    max_completion_tokens=2048, reasoning_effort="medium"
                 )
                 response = await chat_service.get_chat_message_content(
                     history, settings

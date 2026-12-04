@@ -14,8 +14,9 @@ Environment Variables:
     OPENAI_API_KEY: OpenAI API key
 
 LKGV (Last Known Good Versions — re-validate on upgrade):
-    openai-agents                              0.10.5  (2026-03, workspace-constrained; 0.14.6 validated manually)
-    openinference-instrumentation-openai-agents 1.4.1   (2026-04)
+    openai-agents                              0.20.0  (2026-11)
+    openai                                     2.54.0  (2026-11)
+    openinference-instrumentation-openai-agents 1.4.2   (2026-11)
 
 What is tested:
     - Basic Agent creation and Runner.run() execution; spans reach HoneyHive
@@ -93,7 +94,7 @@ class TestOpenAIAgentsIntegration:
                 instructions="You are a helpful assistant. Keep responses brief.",
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
             )
 
@@ -153,7 +154,7 @@ class TestOpenAIAgentsIntegration:
                 instructions="You are a math assistant. Use the add_numbers tool when asked to add.",
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
                 tools=[add_numbers],
             )
@@ -253,7 +254,7 @@ class TestOpenAIAgentsIntegration:
                 instructions="Call lookup_order_status with the order ID before answering. Be concise.",
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
                 tools=[lookup_order_status],
             )
@@ -263,7 +264,7 @@ class TestOpenAIAgentsIntegration:
                 instructions="Call transfer_to_order_specialist for order questions instead of answering them yourself.",
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
                 handoffs=[order_specialist],
             )
@@ -335,7 +336,7 @@ class TestOpenAIAgentsIntegration:
                 instructions="Use lookup_policy to answer policy questions.",
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
                 tools=[lookup_policy],
             )
@@ -348,7 +349,7 @@ class TestOpenAIAgentsIntegration:
                 ),
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
                 tools=[
                     policy_agent.as_tool(
@@ -411,7 +412,7 @@ class TestOpenAIAgentsIntegration:
                 instructions="You are a helpful assistant. Keep responses very brief.",
                 model=LIVE_OPENAI_MODEL,
                 model_settings=ModelSettings(
-                    reasoning=Reasoning(effort="low"), max_tokens=1024
+                    reasoning=Reasoning(effort="medium"), max_tokens=1024
                 ),
             )
 

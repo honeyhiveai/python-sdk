@@ -124,7 +124,7 @@ openinference-claude-agent-sdk = [
 # OpenAI Agents SDK (openinference-openai-agents)
 openinference-openai-agents = [
     "openinference-instrumentation-openai-agents>=1.4.0",
-    "openai-agents>=0.10.0",
+    "openai-agents>=0.20.0",
 ]
 
 # Google GenAI SDK (openinference-google-ai)
@@ -253,7 +253,7 @@ all-openinference = [
     "openai>=1.0.0",
     "anthropic>=0.18.0,<1.0.0",
     "claude-agent-sdk>=0.2.121",
-    "openai-agents>=0.10.0",
+    "openai-agents>=0.20.0",
     "google-genai>=0.3.0",
     "google-adk>=1.28.1",
     "litellm>=1.0.0",

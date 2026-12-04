@@ -26,6 +26,7 @@ UNWRAPPED: Dict[str, str] = {
         "themselves, to keep export's read timeout, retries and response type"
     ),
     "getEvent": "the SDK wraps neither operation of the pair",
+    "runMetric": "the SDK wraps neither operation of the pair",
 }
 
 

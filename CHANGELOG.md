@@ -1,5 +1,37 @@
 # Python SDK Changelog
 
+## [1.11.0] - 2026-12-03
+
+### Added
+
+- **Evaluate a specific dataset version**
+  - `evaluate()` accepts an optional `dataset_version`, which evaluates the datapoints exactly as they were at that version and records the version on the run. It requires `dataset_id` and `project_id`. The data plane API key needs `project.datapoint.list`. If the version cannot be read, `evaluate()` raises `ValueError`.
+- **Dataset version labels**
+  - New `client.datasets.set_version_label()` and `set_version_label_async()` set or clear the label on one dataset version. Pass `None` as the label to clear it. Both require `project_id` and a data plane API key. They return the new `PatchDatasetVersionResponse` model.
+- **Project-scoped metric writes**
+  - `client.metrics.create()`, `update()`, and `delete()`, their `_async` variants, and the `create_metric()`, `update_metric()`, and `delete_metric()` aliases accept an optional keyword-only `project_id`. With `project_id`, the call targets that project and is sent with the data plane API key (`data_plane_api_key` / `HH_DATA_PLANE_API_KEY`).
+- **Project-scoped metric versions**
+  - `client.metric_versions.list()`, `create()`, and `deploy()` and their `_async` variants accept an optional keyword-only `project_id` and then use the data plane API key. A data plane key needs `project.metric.post` to create a version, plus `project.metric.put` when `deploy_immediately` is set.
+- **Evaluator list filters**
+  - `client.evaluators.list()` and `list_async()` accept the optional `published` and `type` filters. `type` accepts `python`, `llm`, or `human`.
+- **Human evaluator scores**
+  - The new `HumanScoreForm` model is available in `honeyhive.models`, and the event request models have a new optional `evaluations` field.
+
+### Fixed
+
+- **Runs no longer stay pending when `evaluate()` stops early**
+  - If `evaluate()` is interrupted with `KeyboardInterrupt`, the run is now marked `cancelled`. If it raises any other exception after creating the run, the run is marked `failed`. In both cases, the original exception still reaches the caller. If the process is killed, the run still stays `pending`.
+
+### Changed
+
+- **`openai-agents` minimum version**
+  - The `openinference-openai-agents` and `all-openinference` extras now require `openai-agents>=0.20.0`.
+
+### Deprecated
+
+- **Metric writes and metric version calls without `project_id`**
+  - These calls still use the classic API key, but they now emit a `DeprecationWarning`, and they stop working in v2.0. Pass `project_id` and configure a data plane API key.
+
 ## [1.10.0] - 2026-11-25
 
 ### Added

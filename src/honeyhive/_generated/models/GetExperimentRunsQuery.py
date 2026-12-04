@@ -22,6 +22,10 @@ class GetExperimentRunsQuery(BaseModel):
 
     dataset_id: Optional[str] = Field(validation_alias="dataset_id", default=None)
 
+    dataset_version: Optional[int] = Field(
+        validation_alias="dataset_version", default=None
+    )
+
     page: Optional[int] = Field(validation_alias="page", default=None)
 
     limit: Optional[int] = Field(validation_alias="limit", default=None)

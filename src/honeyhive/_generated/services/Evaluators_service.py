@@ -17,13 +17,20 @@ def listEvaluators(
     project_id: str,
     page: Optional[int] = None,
     limit: Optional[int] = None,
+    published: Optional[bool] = None,
+    type: Optional[str] = None,
 ) -> ListEvaluatorsResponse:
     api_config = api_config_override if api_config_override else APIConfig()
 
     base_path = api_config.base_path
     path = f"/v1/projects/{project_id}/evaluators"
     headers = api_config.get_default_headers()
-    query_params: Dict[str, Any] = {"page": page, "limit": limit}
+    query_params: Dict[str, Any] = {
+        "page": page,
+        "limit": limit,
+        "published": published,
+        "type": type,
+    }
 
     query_params = {
         key: value for (key, value) in query_params.items() if value is not None

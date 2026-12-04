@@ -78,7 +78,7 @@ class TestAutoGenIntegration:
         try:
             model_client = OpenAIChatCompletionClient(
                 model=LIVE_OPENAI_MODEL,
-                reasoning_effort="low",
+                reasoning_effort="medium",
                 max_completion_tokens=1024,
                 api_key=os.getenv("OPENAI_API_KEY"),
             )
@@ -134,7 +134,7 @@ class TestAutoGenIntegration:
 
             model_client = OpenAIChatCompletionClient(
                 model=LIVE_OPENAI_MODEL,
-                reasoning_effort="low",
+                reasoning_effort="medium",
                 max_completion_tokens=1024,
                 api_key=os.getenv("OPENAI_API_KEY"),
             )

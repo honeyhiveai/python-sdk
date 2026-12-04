@@ -51,4 +51,8 @@ class ExperimentRunObject(BaseModel):
 
     dataset_id: Optional[str] = Field(validation_alias="dataset_id", default=None)
 
+    dataset_version: Optional[int] = Field(
+        validation_alias="dataset_version", default=None
+    )
+
     dataset_name: Optional[str] = Field(validation_alias="dataset_name", default=None)

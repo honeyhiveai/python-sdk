@@ -26,6 +26,7 @@ from opentelemetry.instrumentation.instrumentor import BaseInstrumentor
 
 from honeyhive import MissingApiKeyError
 from honeyhive._generated.api_config import HTTPException
+from honeyhive._generated.models import Dataset
 from honeyhive.experiments.core import (
     ExperimentContext,
     _update_run_with_results,
@@ -1994,3 +1995,322 @@ class TestResultsBackwardCompatibility:
         mock_client.experiments._get_result.assert_called_once_with(
             run_id="run-123", project_id=None
         )
+
+
+def _versioned_client() -> Mock:
+    """A client whose dataset ds-123 holds dp-1 and dp-2."""
+    mock_client = Mock()
+    dataset = Dataset(id="ds-123", name="Dataset", datapoints=["dp-1", "dp-2"])
+    mock_client.datasets._list.return_value = Mock(datasets=[dataset])
+    mock_client.datasets._list_version_datapoints.return_value = [
+        Mock(inputs={"x": 1}, ground_truth={"y": 2}, id="dp-1"),
+        Mock(inputs={"x": 3}, ground_truth=None, id="dp-2"),
+    ]
+    mock_client.datapoints._get.side_effect = [
+        Mock(datapoint=[Mock(inputs={"x": 9}, ground_truth=None, id="dp-1")]),
+        Mock(datapoint=[Mock(inputs={"x": 8}, ground_truth=None, id="dp-2")]),
+    ]
+    mock_client.experiments._create_run.return_value = Mock(run_id="run-1")
+    mock_client.experiments._update_run.return_value = None
+    return mock_client
+
+
+@patch("honeyhive.experiments.core._get_run_result")
+@patch("honeyhive.experiments.core.run_experiment")
+@patch("honeyhive.experiments.core.ExperimentContext")
+@patch("honeyhive.experiments.core.prepare_run_request_data")
+@patch("honeyhive.experiments.core.HoneyHive")
+class TestEvaluateDatasetVersion:
+    """evaluate() reads one dataset version and pins the run to it."""
+
+    @staticmethod
+    def _function(inputs: Dict[str, Any]) -> Dict[str, Any]:
+        return {"output": inputs}
+
+    def _setup(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_run_experiment: Mock,
+    ) -> Mock:
+        mock_client = _versioned_client()
+        mock_honeyhive_class.return_value = mock_client
+        mock_prepare_run.return_value = {"name": "exp", "event_ids": []}
+        mock_run_experiment.return_value = []
+        return mock_client
+
+    def test_reads_requested_version_and_pins_the_run(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        mock_client = self._setup(
+            mock_honeyhive_class, mock_prepare_run, mock_run_experiment
+        )
+
+        evaluate(
+            function=self._function,
+            dataset_id="ds-123",
+            dataset_version=2,
+            project_id="project-1",
+            api_key="k",
+        )
+
+        mock_client.datasets._list_version_datapoints.assert_called_once_with(
+            "project-1", "ds-123", 2
+        )
+        mock_client.datapoints._get.assert_not_called()
+        run_request = mock_client.experiments._create_run.call_args[0][0]
+        assert run_request.dataset_version == 2
+        assert mock_prepare_run.call_args.kwargs["datapoint_ids"] == ["dp-1", "dp-2"]
+        dataset = mock_run_experiment.call_args.kwargs["dataset"]
+        assert dataset == [
+            {"inputs": {"x": 1}, "ground_truth": {"y": 2}, "id": "dp-1"},
+            {"inputs": {"x": 3}, "ground_truth": None, "id": "dp-2"},
+        ]
+
+    def test_without_version_reads_current_datapoints_and_sends_no_version(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        mock_client = self._setup(
+            mock_honeyhive_class, mock_prepare_run, mock_run_experiment
+        )
+
+        evaluate(function=self._function, dataset_id="ds-123", api_key="k")
+
+        mock_client.datasets._list_version_datapoints.assert_not_called()
+        assert mock_client.datapoints._get.call_count == 2
+        run_request = mock_client.experiments._create_run.call_args[0][0]
+        assert "dataset_version" not in run_request.model_dump(exclude_none=True)
+
+    def test_rejects_a_version_the_data_plane_does_not_find(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        mock_client = self._setup(
+            mock_honeyhive_class, mock_prepare_run, mock_run_experiment
+        )
+        mock_client.datasets._list_version_datapoints.side_effect = HTTPException(
+            404, "listDatasetVersionDatapoints failed with status code: 404"
+        )
+
+        with pytest.raises(
+            ValueError,
+            match="Cannot read version 5 of dataset ds-123.*project.datapoint.list",
+        ):
+            evaluate(
+                function=self._function,
+                dataset_id="ds-123",
+                dataset_version=5,
+                project_id="project-1",
+                api_key="k",
+            )
+
+        mock_client.experiments._create_run.assert_not_called()
+
+    def test_raises_other_errors_from_the_version_read(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        mock_client = self._setup(
+            mock_honeyhive_class, mock_prepare_run, mock_run_experiment
+        )
+        mock_client.datasets._list_version_datapoints.side_effect = HTTPException(
+            403, "listDatasetVersionDatapoints failed with status code: 403"
+        )
+
+        with pytest.raises(HTTPException) as raised:
+            evaluate(
+                function=self._function,
+                dataset_id="ds-123",
+                dataset_version=2,
+                project_id="project-1",
+                api_key="k",
+            )
+
+        assert raised.value.status_code == 403
+        mock_client.experiments._create_run.assert_not_called()
+
+    def test_rejects_a_version_below_1_before_sending_anything(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        with pytest.raises(ValueError, match="'dataset_version' must be 1 or greater"):
+            evaluate(
+                function=self._function,
+                dataset_id="ds-123",
+                dataset_version=0,
+                project_id="project-1",
+                api_key="k",
+            )
+
+        mock_honeyhive_class.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"dataset": [{"inputs": {"x": 1}}], "project_id": "project-1"},
+            {"dataset_id": "ds-123"},
+        ],
+    )
+    def test_version_requires_dataset_id_and_project_id(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_prepare_run: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+        kwargs: Dict[str, Any],
+    ) -> None:
+        with pytest.raises(
+            ValueError, match="'dataset_version' requires 'dataset_id' and 'project_id'"
+        ):
+            evaluate(function=self._function, dataset_version=1, api_key="k", **kwargs)
+
+        mock_honeyhive_class.assert_not_called()
+
+
+def _update_statuses(mock_client: Mock) -> list[Any]:
+    """The status of every run update the client received, in order."""
+    return [
+        update.args[1].status
+        for update in mock_client.experiments._update_run.call_args_list
+    ]
+
+
+@patch("honeyhive.experiments.core._get_run_result")
+@patch("honeyhive.experiments.core.run_experiment")
+@patch("honeyhive.experiments.core.ExperimentContext")
+@patch("honeyhive.experiments.core.HoneyHive")
+class TestEvaluateRunStatus:
+    """evaluate() ends every run it creates, unless the process is killed."""
+
+    @staticmethod
+    def _function(inputs: Dict[str, Any]) -> Dict[str, Any]:
+        return {"output": inputs}
+
+    def _evaluate(self, **keys: Any) -> None:
+        evaluate(
+            function=self._function, dataset_id="ds-123", **(keys or {"api_key": "k"})
+        )
+
+    def test_creates_the_run_pending_and_completes_it(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        mock_client = _versioned_client()
+        mock_honeyhive_class.return_value = mock_client
+        mock_run_experiment.return_value = []
+
+        self._evaluate()
+
+        run_request = mock_client.experiments._create_run.call_args[0][0]
+        assert run_request.status == "pending"
+        assert _update_statuses(mock_client) == ["completed"]
+
+    @pytest.mark.parametrize(
+        ("error", "status"),
+        [
+            (KeyboardInterrupt(), "cancelled"),
+            (RuntimeError("instrumentor setup failed"), "failed"),
+            (SystemExit(1), "failed"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("keys", "project_id"),
+        [
+            ({"api_key": "k"}, None),
+            (
+                {
+                    "project_id": PROJECT_ID,
+                    "data_plane_api_key": DATA_PLANE_KEY,
+                    "ingestion_api_key": INGESTION_KEY,
+                },
+                PROJECT_ID,
+            ),
+        ],
+    )
+    def test_an_experiment_that_stops_early_ends_the_run(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+        error: BaseException,
+        status: str,
+        keys: Dict[str, str],
+        project_id: Any,
+    ) -> None:
+        mock_client = _versioned_client()
+        mock_honeyhive_class.return_value = mock_client
+        mock_run_experiment.side_effect = error
+
+        with pytest.raises(type(error)):
+            self._evaluate(**keys)
+
+        assert _update_statuses(mock_client) == [status]
+        mock_client.experiments._update_run.assert_called_once_with(
+            "run-1", ANY, project_id=project_id
+        )
+        mock_get_result.assert_not_called()
+
+    def test_a_failure_to_end_the_run_keeps_the_original_error(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_client = _versioned_client()
+        mock_client.experiments._update_run.side_effect = httpx.ConnectError(
+            "connection refused"
+        )
+        mock_honeyhive_class.return_value = mock_client
+        mock_run_experiment.side_effect = RuntimeError("instrumentor setup failed")
+
+        with pytest.raises(RuntimeError, match="instrumentor setup failed"):
+            self._evaluate()
+
+        assert "Could not mark run run-1 as failed" in caplog.text
+
+    def test_an_error_before_the_run_exists_sends_no_update(
+        self,
+        mock_honeyhive_class: Mock,
+        mock_context_class: Mock,
+        mock_run_experiment: Mock,
+        mock_get_result: Mock,
+    ) -> None:
+        mock_client = _versioned_client()
+        mock_client.experiments._create_run.side_effect = HTTPException(
+            503, "service unavailable"
+        )
+        mock_honeyhive_class.return_value = mock_client
+
+        with pytest.raises(HTTPException):
+            self._evaluate()
+
+        mock_client.experiments._update_run.assert_not_called()

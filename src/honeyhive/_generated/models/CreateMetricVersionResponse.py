@@ -10,7 +10,7 @@ __all__ = ["CreateMetricVersionResponse"]
 class CreateMetricVersionResponse(BaseModel):
     """
     CreateMetricVersionResponse model
-        Response for POST /v1/metrics/{metric_id}/versions
+        The metric version that was created.
     """
 
     model_config = {

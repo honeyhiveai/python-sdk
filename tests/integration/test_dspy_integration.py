@@ -94,7 +94,7 @@ class TestDSPyIntegration:
                 f"openai/{LIVE_OPENAI_MODEL}",
                 max_tokens=DSPY_MAX_TOKENS,
                 temperature=1.0,
-                reasoning_effort="low",
+                reasoning_effort="medium",
             )
             dspy.configure(lm=lm)
 
@@ -143,7 +143,7 @@ class TestDSPyIntegration:
                 f"openai/{LIVE_OPENAI_MODEL}",
                 max_tokens=DSPY_MAX_TOKENS,
                 temperature=1.0,
-                reasoning_effort="low",
+                reasoning_effort="medium",
             )
             dspy.configure(lm=lm)
 
@@ -197,7 +197,7 @@ class TestDSPyIntegration:
                 f"openai/{LIVE_OPENAI_MODEL}",
                 max_tokens=DSPY_MAX_TOKENS,
                 temperature=1.0,
-                reasoning_effort="low",
+                reasoning_effort="medium",
             )
             dspy.configure(lm=lm)
 

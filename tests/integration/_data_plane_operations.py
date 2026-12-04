@@ -40,7 +40,9 @@ from honeyhive.models import (
     CreateDatasetRequest,
     CreateEvaluatorRequest,
     CreateMetricRequest,
+    CreateMetricVersionRequest,
     DatapointMapping,
+    MetricVersionContentRequest,
     PostEventRequest,
     PostExperimentRunRequest,
     PutExperimentRunRequest,
@@ -48,6 +50,7 @@ from honeyhive.models import (
     UpdateChartRequest,
     UpdateDatapointRequest,
     UpdateDatasetRequest,
+    UpdateMetricRequest,
 )
 
 DATA_PLANE_SCHEME = "DataPlaneApiKey"
@@ -488,6 +491,33 @@ def remove_datapoint(
             _delete_datapoint_quietly(project_client, datapoint_id)
 
 
+def list_version_datapoints(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """``datasets._list_version_datapoints``: version 1 holds the datapoint added on the project key."""
+    dataset_id = _create_dataset_on_the_project_key(project_client, _dataset_name())
+    datapoint_ids: list[str] = []
+    try:
+        added = project_client.datasets.add_datapoints(
+            dataset_id,
+            AddDatapointsToDatasetRequest(
+                data=[
+                    {"query": f"data-plane-key-{uuid.uuid4().hex[:8]}", "answer": "a"}
+                ],
+                mapping=DatapointMapping(inputs=["query"], ground_truth=["answer"]),
+            ),
+        )
+        datapoint_ids = added.datapoint_ids
+
+        listed = data_plane.datasets._list_version_datapoints(project_id, dataset_id, 1)
+
+        assert [datapoint.id for datapoint in listed] == datapoint_ids
+    finally:
+        _delete_dataset_quietly(project_client, dataset_id)
+        for datapoint_id in datapoint_ids:
+            _delete_datapoint_quietly(project_client, datapoint_id)
+
+
 def _run_name() -> str:
     return f"data-plane-key-{uuid.uuid4().hex[:8]}"
 
@@ -707,6 +737,7 @@ def evaluator_operation(
     human_config: dict[str, object] = {
         "name": "Example evaluator",
         "metadata": {},
+        "score_form": {"input": {"type": "boolean", "control": "radio"}},
         "score_schema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -807,34 +838,181 @@ def get_configurations(
             print(f"Configuration cleanup failed for {configuration_id}: {exc}")
 
 
+def _metric_request(name: str) -> CreateMetricRequest:
+    """A Python metric named ``name``, for an entry to create."""
+    return CreateMetricRequest(
+        name=name,
+        type="PYTHON",
+        criteria="def evaluate(generation, metadata):\n    return len(generation)",
+        return_type="float",
+        scale=100,
+    )
+
+
+def _metric_version_request(name: str, message: str) -> CreateMetricVersionRequest:
+    """A draft version of the Python metric ``name``, described by ``message``."""
+    return CreateMetricVersionRequest(
+        message=message,
+        content=MetricVersionContentRequest(
+            name=name,
+            type="PYTHON",
+            criteria="def evaluate(generation, metadata):\n    return 1",
+            return_type="float",
+            scale=100,
+        ),
+    )
+
+
+def _delete_metric_quietly(project_client: HoneyHive, metric_id: str) -> None:
+    """Remove an entry's metric, as ``_delete_quietly`` does for a chart.
+
+    It goes through the project key and the unscoped route, so the cleanup
+    does not depend on the operation under test.
+    """
+    try:
+        project_client.metrics.delete(metric_id)
+    except Exception as exc:  # noqa: BLE001 - cleanup must not raise
+        print(f"Metric cleanup failed for {metric_id}: {exc}")
+
+
 def get_metrics(
     data_plane: HoneyHive, project_client: HoneyHive, project_id: str
 ) -> None:
     """``metrics.list``: a metric made on the project key is listed by its id.
 
-    The data plane key cannot create or delete a metric, so both go through the
-    project key. ``get_metric`` sends the list filtered by id.
+    ``get_metric`` sends the list filtered by id.
     """
     name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
-    created = project_client.metrics.create(
-        CreateMetricRequest(
-            name=name,
-            type="PYTHON",
-            criteria="def evaluate(generation, metadata):\n    return len(generation)",
-            return_type="float",
-            scale=100,
-        )
-    )
-    metric_id = created.metric_id
+    metric_id = project_client.metrics.create(_metric_request(name)).metric_id
     try:
         listed = data_plane.metrics.get_metric(metric_id, project_id=project_id)
 
         assert [(metric.id, metric.name) for metric in listed] == [(metric_id, name)]
     finally:
-        try:
-            project_client.metrics.delete(metric_id)
-        except Exception as exc:  # noqa: BLE001 - cleanup must not raise
-            print(f"Metric cleanup failed for {metric_id}: {exc}")
+        _delete_metric_quietly(project_client, metric_id)
+
+
+def create_metric(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """Create with the data plane key and verify the metric with the project key."""
+    name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
+    created = data_plane.metrics.create(_metric_request(name), project_id=project_id)
+    metric_id = created.metric_id
+    try:
+        assert created.inserted
+        listed = project_client.metrics.get_metric(metric_id)
+        assert [(metric.id, metric.name) for metric in listed] == [(metric_id, name)]
+    finally:
+        _delete_metric_quietly(project_client, metric_id)
+
+
+def update_metric(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """Rename with the data plane key and read the new name back with the project key."""
+    name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
+    metric_id = project_client.metrics.create(_metric_request(name)).metric_id
+    try:
+        renamed = f"{name}_renamed"
+        result = data_plane.metrics.update(
+            UpdateMetricRequest(id=metric_id, name=renamed), project_id=project_id
+        )
+
+        assert result.updated
+        listed = project_client.metrics.get_metric(metric_id)
+        assert [(metric.id, metric.name) for metric in listed] == [(metric_id, renamed)]
+    finally:
+        _delete_metric_quietly(project_client, metric_id)
+
+
+def delete_metric(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """``metrics.delete``: the metric is no longer listed on the project key afterwards."""
+    name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
+    metric_id = project_client.metrics.create(_metric_request(name)).metric_id
+    deleted = False
+    try:
+        result = data_plane.metrics.delete(metric_id, project_id=project_id)
+        # `delete` returns only after the delete commits, so the metric needs no
+        # cleanup even when an assertion on the result fails.
+        deleted = True
+
+        assert result.deleted
+        # The list answers an empty list, not a 404, for an id it does not hold.
+        assert project_client.metrics.get_metric(metric_id) == []
+    finally:
+        if not deleted:
+            _delete_metric_quietly(project_client, metric_id)
+
+
+def get_metric_versions(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """``metric_versions.list``: a metric made on the project key lists its first version."""
+    name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
+    metric_id = project_client.metrics.create(_metric_request(name)).metric_id
+    try:
+        result = data_plane.metric_versions.list(metric_id, project_id=project_id)
+
+        assert result.success
+        # Creating a metric writes one deployed version, named for the metric.
+        assert [(version.message, version.deployed) for version in result.data] == [
+            (f"Create Metric {name}", True)
+        ]
+    finally:
+        _delete_metric_quietly(project_client, metric_id)
+
+
+def create_metric_version(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """``metric_versions.create``: the project key lists the new draft after the first version."""
+    name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
+    metric_id = project_client.metrics.create(_metric_request(name)).metric_id
+    try:
+        message = "data plane key version"
+        result = data_plane.metric_versions.create(
+            metric_id, _metric_version_request(name, message), project_id=project_id
+        )
+
+        assert result.success
+        assert (result.data.message, result.data.deployed) == (message, False)
+        listed = project_client.metric_versions.list(metric_id)
+        assert [version.message for version in listed.data] == [
+            f"Create Metric {name}",
+            message,
+        ]
+    finally:
+        _delete_metric_quietly(project_client, metric_id)
+
+
+def deploy_metric_version(
+    data_plane: HoneyHive, project_client: HoneyHive, project_id: str
+) -> None:
+    """``metric_versions.deploy``: the project key lists the draft as the deployed version."""
+    name = f"data_plane_key_{uuid.uuid4().hex[:8]}"
+    metric_id = project_client.metrics.create(_metric_request(name)).metric_id
+    try:
+        message = "data plane key deploy"
+        draft = project_client.metric_versions.create(
+            metric_id, _metric_version_request(name, message)
+        )
+
+        result = data_plane.metric_versions.deploy(
+            metric_id, draft.data.name, project_id=project_id
+        )
+
+        assert result.success
+        assert (result.data.name, result.data.deployed) == (draft.data.name, True)
+        listed = project_client.metric_versions.list(metric_id)
+        assert [(version.message, version.deployed) for version in listed.data] == [
+            (f"Create Metric {name}", False),
+            (message, True),
+        ]
+    finally:
+        _delete_metric_quietly(project_client, metric_id)
 
 
 # Keyed by operationId. A wrapped data plane operation missing here fails the
@@ -856,6 +1034,12 @@ OPERATIONS: Dict[str, Entry] = {
     "deleteChart": delete_chart,
     "getConfigurations": get_configurations,
     "getMetrics": get_metrics,
+    "createMetric": create_metric,
+    "updateMetric": update_metric,
+    "deleteMetric": delete_metric,
+    "getMetricVersions": get_metric_versions,
+    "createMetricVersion": create_metric_version,
+    "deployMetricVersion": deploy_metric_version,
     "getDatapoints": get_datapoints,
     "queryChart": query_chart,
     "getDatapoint": get_datapoint,
@@ -869,6 +1053,7 @@ OPERATIONS: Dict[str, Entry] = {
     "updateDataset": update_dataset,
     "deleteDataset": delete_dataset,
     "removeDatapoint": remove_datapoint,
+    "listDatasetVersionDatapoints": list_version_datapoints,
     "getRuns": get_runs,
     "getRun": get_run,
     "getRunsSchema": get_runs_schema,

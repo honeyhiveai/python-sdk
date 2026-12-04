@@ -10,7 +10,7 @@ __all__ = ["GetMetricVersionsResponse"]
 class GetMetricVersionsResponse(BaseModel):
     """
     GetMetricVersionsResponse model
-        Response for GET /v1/metrics/{metric_id}/versions
+        The versions of a metric, oldest first.
     """
 
     model_config = {

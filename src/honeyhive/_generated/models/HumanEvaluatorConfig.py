@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from .EvaluatorMetadata import EvaluatorMetadata
 from .EvaluatorTestCriteria import EvaluatorTestCriteria
+from .HumanScoreForm import HumanScoreForm
 from .ScoreSchema import ScoreSchema
 
 __all__ = ["HumanEvaluatorConfig"]
@@ -29,4 +30,8 @@ class HumanEvaluatorConfig(BaseModel):
 
     test_criteria: Optional[EvaluatorTestCriteria] = Field(
         validation_alias="test_criteria", default=None
+    )
+
+    score_form: Optional[HumanScoreForm] = Field(
+        validation_alias="score_form", default=None
     )

@@ -524,6 +524,47 @@ async def addDatapoints(
     )
 
 
+async def removeDatapoints(
+    api_config_override: Optional[APIConfig] = None,
+    *,
+    project_id: str,
+    dataset_id: str,
+    data: RemoveDatapointsRequest,
+) -> RemoveDatapointsResponse:
+    api_config = api_config_override if api_config_override else APIConfig()
+
+    base_path = api_config.base_path
+    path = f"/v1/projects/{project_id}/datasets/{dataset_id}/datapoints/remove"
+    headers = api_config.get_default_headers()
+    query_params: Dict[str, Any] = {}
+
+    query_params = {
+        key: value for (key, value) in query_params.items() if value is not None
+    }
+
+    async with httpx.AsyncClient(
+        base_url=base_path, verify=api_config.verify, timeout=api_config.timeout
+    ) as client:
+        response = await client.request(
+            "post",
+            httpx.URL(path),
+            headers=headers,
+            params=_serialize_query_params(query_params),
+            json=data.model_dump(exclude_none=True),
+        )
+
+    if response.status_code != 200:
+        _raise_http_exception("removeDatapoints", response)
+    else:
+        body = None if 200 == 204 else response.json()
+
+    return (
+        RemoveDatapointsResponse(**body)
+        if body is not None
+        else RemoveDatapointsResponse()
+    )
+
+
 async def removeDatapoint(
     api_config_override: Optional[APIConfig] = None,
     *,
@@ -561,4 +602,169 @@ async def removeDatapoint(
         RemoveDatapointResponse(**body)
         if body is not None
         else RemoveDatapointResponse()
+    )
+
+
+async def listDatasetVersions(
+    api_config_override: Optional[APIConfig] = None,
+    *,
+    project_id: str,
+    dataset_id: str,
+    page: Optional[int] = None,
+    limit: Optional[int] = None,
+) -> ListDatasetVersionsResponse:
+    api_config = api_config_override if api_config_override else APIConfig()
+
+    base_path = api_config.base_path
+    path = f"/v1/projects/{project_id}/datasets/{dataset_id}/versions"
+    headers = api_config.get_default_headers()
+    query_params: Dict[str, Any] = {"page": page, "limit": limit}
+
+    query_params = {
+        key: value for (key, value) in query_params.items() if value is not None
+    }
+
+    async with httpx.AsyncClient(
+        base_url=base_path, verify=api_config.verify, timeout=api_config.timeout
+    ) as client:
+        response = await client.request(
+            "get",
+            httpx.URL(path),
+            headers=headers,
+            params=_serialize_query_params(query_params),
+        )
+
+    if response.status_code != 200:
+        _raise_http_exception("listDatasetVersions", response)
+    else:
+        body = None if 200 == 204 else response.json()
+
+    return (
+        ListDatasetVersionsResponse(**body)
+        if body is not None
+        else ListDatasetVersionsResponse()
+    )
+
+
+async def getDatasetVersion(
+    api_config_override: Optional[APIConfig] = None,
+    *,
+    project_id: str,
+    dataset_id: str,
+    dataset_version: int,
+) -> GetDatasetVersionResponse:
+    api_config = api_config_override if api_config_override else APIConfig()
+
+    base_path = api_config.base_path
+    path = f"/v1/projects/{project_id}/datasets/{dataset_id}/versions/{dataset_version}"
+    headers = api_config.get_default_headers()
+    query_params: Dict[str, Any] = {}
+
+    query_params = {
+        key: value for (key, value) in query_params.items() if value is not None
+    }
+
+    async with httpx.AsyncClient(
+        base_url=base_path, verify=api_config.verify, timeout=api_config.timeout
+    ) as client:
+        response = await client.request(
+            "get",
+            httpx.URL(path),
+            headers=headers,
+            params=_serialize_query_params(query_params),
+        )
+
+    if response.status_code != 200:
+        _raise_http_exception("getDatasetVersion", response)
+    else:
+        body = None if 200 == 204 else response.json()
+
+    return (
+        GetDatasetVersionResponse(**body)
+        if body is not None
+        else GetDatasetVersionResponse()
+    )
+
+
+async def updateDatasetVersion(
+    api_config_override: Optional[APIConfig] = None,
+    *,
+    project_id: str,
+    dataset_id: str,
+    dataset_version: int,
+    data: PatchDatasetVersionRequest,
+) -> PatchDatasetVersionResponse:
+    api_config = api_config_override if api_config_override else APIConfig()
+
+    base_path = api_config.base_path
+    path = f"/v1/projects/{project_id}/datasets/{dataset_id}/versions/{dataset_version}"
+    headers = api_config.get_default_headers()
+    query_params: Dict[str, Any] = {}
+
+    query_params = {
+        key: value for (key, value) in query_params.items() if value is not None
+    }
+
+    async with httpx.AsyncClient(
+        base_url=base_path, verify=api_config.verify, timeout=api_config.timeout
+    ) as client:
+        response = await client.request(
+            "patch",
+            httpx.URL(path),
+            headers=headers,
+            params=_serialize_query_params(query_params),
+            json=data.model_dump(exclude_none=True),
+        )
+
+    if response.status_code != 200:
+        _raise_http_exception("updateDatasetVersion", response)
+    else:
+        body = None if 200 == 204 else response.json()
+
+    return (
+        PatchDatasetVersionResponse(**body)
+        if body is not None
+        else PatchDatasetVersionResponse()
+    )
+
+
+async def listDatasetVersionDatapoints(
+    api_config_override: Optional[APIConfig] = None,
+    *,
+    project_id: str,
+    dataset_id: str,
+    dataset_version: int,
+    page: Optional[int] = None,
+    limit: Optional[int] = None,
+) -> ListDatasetVersionDatapointsResponse:
+    api_config = api_config_override if api_config_override else APIConfig()
+
+    base_path = api_config.base_path
+    path = f"/v1/projects/{project_id}/datasets/{dataset_id}/versions/{dataset_version}/datapoints"
+    headers = api_config.get_default_headers()
+    query_params: Dict[str, Any] = {"page": page, "limit": limit}
+
+    query_params = {
+        key: value for (key, value) in query_params.items() if value is not None
+    }
+
+    async with httpx.AsyncClient(
+        base_url=base_path, verify=api_config.verify, timeout=api_config.timeout
+    ) as client:
+        response = await client.request(
+            "get",
+            httpx.URL(path),
+            headers=headers,
+            params=_serialize_query_params(query_params),
+        )
+
+    if response.status_code != 200:
+        _raise_http_exception("listDatasetVersionDatapoints", response)
+    else:
+        body = None if 200 == 204 else response.json()
+
+    return (
+        ListDatasetVersionDatapointsResponse(**body)
+        if body is not None
+        else ListDatasetVersionDatapointsResponse()
     )

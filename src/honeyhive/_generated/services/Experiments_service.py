@@ -15,6 +15,7 @@ def getRunsLegacy(
     api_config_override: Optional[APIConfig] = None,
     *,
     dataset_id: Optional[str] = None,
+    dataset_version: Optional[int] = None,
     page: Optional[int] = None,
     limit: Optional[int] = None,
     run_ids: Optional[List[str]] = None,
@@ -31,6 +32,7 @@ def getRunsLegacy(
     headers = api_config.get_default_headers()
     query_params: Dict[str, Any] = {
         "dataset_id": dataset_id,
+        "dataset_version": dataset_version,
         "page": page,
         "limit": limit,
         "run_ids": run_ids,
@@ -659,6 +661,7 @@ def getRuns(
     *,
     project_id: str,
     dataset_id: Optional[str] = None,
+    dataset_version: Optional[int] = None,
     page: Optional[int] = None,
     limit: Optional[int] = None,
     run_ids: Optional[List[str]] = None,
@@ -675,6 +678,7 @@ def getRuns(
     headers = api_config.get_default_headers()
     query_params: Dict[str, Any] = {
         "dataset_id": dataset_id,
+        "dataset_version": dataset_version,
         "page": page,
         "limit": limit,
         "run_ids": run_ids,

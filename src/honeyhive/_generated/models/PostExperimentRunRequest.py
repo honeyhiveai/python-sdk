@@ -34,6 +34,10 @@ class PostExperimentRunRequest(BaseModel):
 
     dataset_id: Optional[str] = Field(validation_alias="dataset_id", default=None)
 
+    dataset_version: Optional[int] = Field(
+        validation_alias="dataset_version", default=None
+    )
+
     event_ids: Optional[List[str]] = Field(validation_alias="event_ids", default=None)
 
     configuration: Optional[Dict[str, Any]] = Field(

@@ -74,10 +74,10 @@ def test_live_openai_configuration(
     # A global endpoint override must not redirect an explicitly selected live call.
     monkeypatch.setenv("OPENAI_BASE_URL", "http://localhost:9025/v1")
     assert not using_mock_llm()
-    assert get_llm_model() == "gpt-5.6-luna"
+    assert get_llm_model() == "gpt-6-luna"
     assert get_completion_options(20) == {
         "max_completion_tokens": 1024,
-        "reasoning_effort": "low",
+        "reasoning_effort": "medium",
     }
     create_llm_client()
     openai_constructor.assert_called_once_with(
@@ -122,8 +122,8 @@ def test_langchain_client_uses_live_endpoint(monkeypatch: pytest.MonkeyPatch) ->
     create_live_langchain_client()
 
     constructor.assert_called_once_with(
-        model="gpt-5.6-luna",
+        model="gpt-6-luna",
         base_url="https://api.openai.com/v1",
         max_completion_tokens=1024,
-        reasoning_effort="low",
+        reasoning_effort="medium",
     )

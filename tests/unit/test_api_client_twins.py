@@ -43,12 +43,16 @@ from honeyhive.models import (
     CreateChartRequest,
     CreateDatapointRequest,
     CreateDatasetRequest,
+    CreateMetricRequest,
+    CreateMetricVersionRequest,
     DatapointMapping,
+    MetricVersionContentRequest,
     PostExperimentRunRequest,
     PutExperimentRunRequest,
     UpdateChartRequest,
     UpdateDatapointRequest,
     UpdateDatasetRequest,
+    UpdateMetricRequest,
 )
 
 DATA_PLANE_KEY = "hh_fgdp_" + "A" * 24 + "_" + "b" * 64
@@ -58,11 +62,20 @@ BATCH_CREATE_DATAPOINTS_REQUEST = BatchCreateDatapointsRequest(checkState={"e1":
 CREATE_CHART_REQUEST = CreateChartRequest(name="n", metric="event_count")
 CREATE_DATAPOINT_REQUEST = CreateDatapointRequest(inputs={"q": "x"})
 CREATE_DATASET_REQUEST = CreateDatasetRequest(name="n")
+CREATE_METRIC_REQUEST = CreateMetricRequest(name="n", type="PYTHON", criteria="c")
+CREATE_METRIC_VERSION_REQUEST = CreateMetricVersionRequest(
+    message="m",
+    content=MetricVersionContentRequest(name="n", type="PYTHON", criteria="c"),
+)
 UPDATE_DATAPOINT_REQUEST = UpdateDatapointRequest(metadata={"k": "v"})
 UPDATE_CHART_REQUEST = UpdateChartRequest(name="n")
 UPDATE_DATASET_REQUEST = UpdateDatasetRequest(dataset_id="ds1", name="n")
 UPDATE_DATASET_BODY = UpdateDatasetBody(name="n")
 UNNAMED_DATASET_UPDATE = UpdateDatasetRequest(dataset_id="", name="n")
+UPDATE_METRIC_REQUEST = UpdateMetricRequest(id="m1", name="n")
+# The body both update arms send. These rows check which function each arm
+# calls with which ids; `test_api_client_metrics.py` checks the body's JSON.
+_, UPDATE_METRIC_BODY = client_module._split_metric_update(UPDATE_METRIC_REQUEST)
 CREATE_RUN_REQUEST = PostExperimentRunRequest(name="n")
 LIST_RUNS_KWARGS: Dict[str, Any] = {
     "dataset_id": "ds1",
@@ -454,6 +467,64 @@ CASES = [
         {"type": "PYTHON", "id": None},
         answers="metrics",
         core_args=("PYTHON",),
+    ),
+    Case(
+        "metrics",
+        "create",
+        (CREATE_METRIC_REQUEST,),
+        "createMetric",
+        {"project_id": "p1", "data": CREATE_METRIC_REQUEST},
+        "createMetricLegacy",
+        {"data": CREATE_METRIC_REQUEST},
+    ),
+    # Both branches move `id` from the request into the path. The unscoped
+    # branch sends the flat path-id operation, never the body-id one.
+    Case(
+        "metrics",
+        "update",
+        (UPDATE_METRIC_REQUEST,),
+        "updateMetric",
+        {"project_id": "p1", "metric_id": "m1", "data": UPDATE_METRIC_BODY},
+        "updateMetricLegacy",
+        {"metric_id": "m1", "data": UPDATE_METRIC_BODY},
+    ),
+    # The unscoped branch sends the flat path-id operation, never the query-id
+    # one, whose generated signature is the same.
+    Case(
+        "metrics",
+        "delete",
+        ("m1",),
+        "deleteMetric",
+        {"project_id": "p1", "metric_id": "m1"},
+        "deleteMetricLegacy",
+        {"metric_id": "m1"},
+    ),
+    Case(
+        "metric_versions",
+        "list",
+        ("m1",),
+        "getMetricVersions",
+        {"project_id": "p1", "metric_id": "m1"},
+        "getMetricVersionsLegacy",
+        {"metric_id": "m1"},
+    ),
+    Case(
+        "metric_versions",
+        "create",
+        ("m1", CREATE_METRIC_VERSION_REQUEST),
+        "createMetricVersion",
+        {"project_id": "p1", "metric_id": "m1", "data": CREATE_METRIC_VERSION_REQUEST},
+        "createMetricVersionLegacy",
+        {"metric_id": "m1", "data": CREATE_METRIC_VERSION_REQUEST},
+    ),
+    Case(
+        "metric_versions",
+        "deploy",
+        ("m1", "v1"),
+        "deployMetricVersion",
+        {"project_id": "p1", "metric_id": "m1", "version_name": "v1"},
+        "deployMetricVersionLegacy",
+        {"metric_id": "m1", "version_name": "v1"},
     ),
 ]
 
@@ -1119,6 +1190,90 @@ class TestAliases:
         _assert_sent(legacy, PROJECT_KEY, {"type": None, "id": "m1"})
         [warning] = caught
         assert "metrics.get_metric() without project_id" in str(warning.message)
+        assert warning.filename == __file__
+
+    def test_create_metric_with_project_id_sends_the_scoped_operation(self) -> None:
+        """With project_id the alias calls the scoped function, and nothing warns."""
+        client = _client(api_key=PROJECT_KEY, data_plane_api_key=DATA_PLANE_KEY)
+        with patch.object(client_module.metrics_svc, "createMetric") as scoped:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = client.metrics.create_metric(
+                    CREATE_METRIC_REQUEST, project_id="p1"
+                )
+
+        assert result is scoped.return_value
+        _assert_sent(
+            scoped, DATA_PLANE_KEY, {"project_id": "p1", "data": CREATE_METRIC_REQUEST}
+        )
+
+    def test_create_metric_without_project_id_warns_in_its_own_name(self) -> None:
+        """Without project_id the alias calls the legacy function and names itself."""
+        client = _client(api_key=PROJECT_KEY, data_plane_api_key=DATA_PLANE_KEY)
+        with patch.object(client_module.metrics_svc, "createMetricLegacy") as legacy:
+            with pytest.warns(DeprecationWarning) as caught:
+                result = client.metrics.create_metric(CREATE_METRIC_REQUEST)
+
+        assert result is legacy.return_value
+        _assert_sent(legacy, PROJECT_KEY, {"data": CREATE_METRIC_REQUEST})
+        [warning] = caught
+        assert "metrics.create_metric() without project_id" in str(warning.message)
+        assert warning.filename == __file__
+
+    def test_update_metric_with_project_id_sends_the_scoped_operation(self) -> None:
+        """With project_id the alias calls the scoped function, and nothing warns."""
+        client = _client(api_key=PROJECT_KEY, data_plane_api_key=DATA_PLANE_KEY)
+        with patch.object(client_module.metrics_svc, "updateMetric") as scoped:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = client.metrics.update_metric(
+                    UPDATE_METRIC_REQUEST, project_id="p1"
+                )
+
+        assert result is scoped.return_value
+        _assert_sent(
+            scoped,
+            DATA_PLANE_KEY,
+            {"project_id": "p1", "metric_id": "m1", "data": UPDATE_METRIC_BODY},
+        )
+
+    def test_update_metric_without_project_id_warns_in_its_own_name(self) -> None:
+        """Without project_id the alias calls the legacy function and names itself."""
+        client = _client(api_key=PROJECT_KEY, data_plane_api_key=DATA_PLANE_KEY)
+        with patch.object(client_module.metrics_svc, "updateMetricLegacy") as legacy:
+            with pytest.warns(DeprecationWarning) as caught:
+                result = client.metrics.update_metric(UPDATE_METRIC_REQUEST)
+
+        assert result is legacy.return_value
+        _assert_sent(
+            legacy, PROJECT_KEY, {"metric_id": "m1", "data": UPDATE_METRIC_BODY}
+        )
+        [warning] = caught
+        assert "metrics.update_metric() without project_id" in str(warning.message)
+        assert warning.filename == __file__
+
+    def test_delete_metric_with_project_id_sends_the_scoped_operation(self) -> None:
+        """With project_id the alias calls the scoped function, and nothing warns."""
+        client = _client(api_key=PROJECT_KEY, data_plane_api_key=DATA_PLANE_KEY)
+        with patch.object(client_module.metrics_svc, "deleteMetric") as scoped:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                result = client.metrics.delete_metric("m1", project_id="p1")
+
+        assert result is scoped.return_value
+        _assert_sent(scoped, DATA_PLANE_KEY, {"project_id": "p1", "metric_id": "m1"})
+
+    def test_delete_metric_without_project_id_warns_in_its_own_name(self) -> None:
+        """Without project_id the alias calls the legacy function and names itself."""
+        client = _client(api_key=PROJECT_KEY, data_plane_api_key=DATA_PLANE_KEY)
+        with patch.object(client_module.metrics_svc, "deleteMetricLegacy") as legacy:
+            with pytest.warns(DeprecationWarning) as caught:
+                result = client.metrics.delete_metric("m1")
+
+        assert result is legacy.return_value
+        _assert_sent(legacy, PROJECT_KEY, {"metric_id": "m1"})
+        [warning] = caught
+        assert "metrics.delete_metric() without project_id" in str(warning.message)
         assert warning.filename == __file__
 
 

@@ -62,6 +62,10 @@ class ModelEvent(BaseModel):
 
     metrics: Optional[Dict[str, Any]] = Field(validation_alias="metrics", default=None)
 
+    evaluations: Optional[Dict[str, Any]] = Field(
+        validation_alias="evaluations", default=None
+    )
+
     user_properties: Optional[Dict[str, Any]] = Field(
         validation_alias="user_properties", default=None
     )

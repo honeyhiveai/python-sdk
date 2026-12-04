@@ -110,6 +110,8 @@ from .Datapoint import *
 from .DatapointMapping import *
 from .DatapointResult import *
 from .Dataset import *
+from .DatasetVersion import *
+from .DatasetVersionDatapoint import *
 from .DeleteAnnotationQueueResponse import *
 from .DeleteChartResponse import *
 from .DeleteConfigurationResponse import *
@@ -162,6 +164,7 @@ from .GetDatapointResponse import *
 from .GetDatapointsQuery import *
 from .GetDatapointsResponse import *
 from .GetDatasetsResponse import *
+from .GetDatasetVersionResponse import *
 from .GetEvaluatorResponse import *
 from .GetEventResponse import *
 from .GetEventResponseEvent import *
@@ -187,6 +190,14 @@ from .GetRunsSchemaDateRangeOneOf1 import *
 from .GetSessionDeletionRequestResponse import *
 from .HumanEvaluatorConfig import *
 from .HumanEvaluatorDefinition import *
+from .HumanScoreForm import *
+from .HumanScoreFormBooleanInput import *
+from .HumanScoreFormCategoricalInput import *
+from .HumanScoreFormJsonInput import *
+from .HumanScoreFormNumberInput import *
+from .HumanScoreFormSliderInput import *
+from .HumanScoreFormStarsInput import *
+from .HumanScoreFormStringInput import *
 from .InsertResult import *
 from .LegacyDeleteDatasetQuery import *
 from .LegacyEvent import *
@@ -216,6 +227,8 @@ from .LegacyUpdateMetricRequest import *
 from .LegacyUpdateMetricRequestCategoriesItem import *
 from .LegacyUpdateMetricRequestChildMetricsItem import *
 from .LegacyUpdateMetricRequestFilters import *
+from .ListDatasetVersionDatapointsResponse import *
+from .ListDatasetVersionsResponse import *
 from .ListEvaluatorsResponse import *
 from .ListEvaluatorVersionsResponse import *
 from .LLMEvaluatorConfig import *
@@ -250,6 +263,8 @@ from .NumericNotOneOfTestCriteria import *
 from .NumericOneOfTestCriteria import *
 from .Pagination import *
 from .PassingRange import *
+from .PatchDatasetVersionRequest import *
+from .PatchDatasetVersionResponse import *
 from .PostEventBatchRequest import *
 from .PostEventBatchResponse import *
 from .PostEventRequest import *
@@ -269,6 +284,9 @@ from .PythonEvaluatorDefinition import *
 from .QueryFilter import *
 from .RelativeDateRange import *
 from .RemoveDatapointResponse import *
+from .RemoveDatapointsRequest import *
+from .RemoveDatapointsResponse import *
+from .RemoveDatapointsResponseData import *
 from .ReplaceUpdateEvaluatorRequest import *
 from .ReplaceUpdateEvaluatorResponse import *
 from .ResponseFormat import *

@@ -334,12 +334,12 @@ def run_experiment(
         List of execution results (one per datapoint)
 
     Examples:
-        >>> def my_function(inputs, ground_truth):
-        ...     return {"output": "test"}
+        >>> def my_function(datapoint):
+        ...     return {"output": datapoint["inputs"]["query"]}
         >>>
         >>> # Async functions are also supported
-        >>> async def my_async_function(inputs, ground_truth):
-        ...     result = await some_async_call()
+        >>> async def my_async_function(datapoint):
+        ...     result = await some_async_call(datapoint["inputs"])
         ...     return {"output": result}
         >>>
         >>> context = ExperimentContext(
@@ -844,6 +844,30 @@ def _update_run_with_results(  # pylint: disable=too-many-branches
             )
 
 
+def _end_run_early(
+    run_id: str,
+    status: str,
+    *,
+    client: Any,
+    project_id: Optional[str],
+) -> None:
+    """Mark the run ``failed`` or ``cancelled`` when ``evaluate()`` stops early.
+
+    The data plane never ends a run by itself. If an exception stops
+    ``evaluate()`` after it creates the run, the run stays ``pending`` unless
+    this update records how it ended. The update is best effort: a failure
+    here is logged, so the caller sees the exception that stopped the run.
+    """
+    try:
+        client.experiments._update_run(
+            run_id,
+            PutExperimentRunRequest(status=status),
+            project_id=project_id,
+        )
+    except Exception as e:
+        logger.warning("Could not mark run %s as %s: %s", run_id, status, e)
+
+
 def _enrich_session_with_results(
     session_id: str,
     *,
@@ -1174,6 +1198,7 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
     *,
     dataset: Optional[List[Dict[str, Any]]] = None,
     dataset_id: Optional[str] = None,
+    dataset_version: Optional[int] = None,
     evaluators: Optional[List[Callable]] = None,
     instrumentors: Optional[List[Callable[[], Any]]] = None,
     api_key: Optional[str] = None,
@@ -1199,6 +1224,14 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
     4. Runs evaluators (if provided)
     5. Retrieves aggregated results from backend
 
+    Run status:
+        The run is created as ``pending`` and ends as ``completed``. An error
+        raised by ``function`` on one datapoint fails that datapoint, and the
+        run still completes. If the experiment stops before it completes the
+        run, the run ends as ``cancelled`` on ``KeyboardInterrupt`` and as
+        ``failed`` on any other exception, before the exception reaches the
+        caller. A process that is killed leaves the run ``pending``.
+
     Accepted keys:
         With ``project_id``, both of these:
 
@@ -1206,7 +1239,9 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
           the dataset, and reads the run results. It needs
           ``project.experiment_run.post``, ``project.experiment_run.put`` and
           ``project.experiment_run.get``, and with ``dataset_id`` also
-          ``project.dataset.list`` and ``project.datapoint.get``. A missing
+          ``project.dataset.list`` and ``project.datapoint.get``
+          (``project.datapoint.list`` instead of ``project.datapoint.get``
+          with ``dataset_version``). A missing
           permission fails the step that needs it. For
           ``project.experiment_run.put`` and ``project.experiment_run.get``,
           that is after the function has run on every datapoint.
@@ -1227,6 +1262,15 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
             automatically detected and executed with asyncio.run().
         dataset: External dataset (list of dicts with 'inputs' and 'ground_truth')
         dataset_id: HoneyHive dataset ID (alternative to external dataset)
+        dataset_version: Version of the ``dataset_id`` dataset to evaluate,
+            with the content its datapoints had at that version, recorded on
+            the run. Requires ``dataset_id`` and ``project_id``. Without it,
+            the run evaluates the current datapoints and records the
+            dataset's latest version when the run is created. The datapoints
+            are read before the run is created, so a write to the dataset in
+            between leaves the run on a version newer than the content it
+            evaluated. Pass ``dataset_version`` to evaluate exactly one
+            version.
         evaluators: List of evaluator functions (optional)
         instrumentors: List of instrumentor factory functions. Each factory should
             return a new instrumentor instance when called. This ensures each
@@ -1259,7 +1303,11 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         ExperimentResultSummary with backend-computed aggregates
 
     Raises:
-        ValueError: If neither dataset nor dataset_id provided, or both provided
+        ValueError: If neither dataset nor dataset_id provided, or both
+            provided, or if dataset_version is given without dataset_id and
+            project_id, or if the dataset_version cannot be read: the
+            dataset has not reached it, the data plane does not support
+            dataset versions, or the key lacks ``project.datapoint.list``
         MissingApiKeyError: If a key the call needs is not configured. With
             project_id, it names each of the data plane and ingestion keys
             that is missing. Without project_id, it names the classic key.
@@ -1270,13 +1318,13 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         >>> from honeyhive.experiments import evaluate
         >>>
         >>> # Define function to test (sync)
-        >>> def my_function(inputs, ground_truth):
+        >>> def my_function(datapoint):
         ...     # Your LLM call or function logic
-        ...     return {"output": "result"}
+        ...     return {"output": datapoint["inputs"]["query"]}
         >>>
         >>> # Async functions are also supported
-        >>> async def my_async_function(inputs, ground_truth):
-        ...     result = await some_async_llm_call()
+        >>> async def my_async_function(datapoint):
+        ...     result = await some_async_llm_call(datapoint["inputs"])
         ...     return {"output": result}
         >>>
         >>> # External dataset
@@ -1319,6 +1367,10 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         raise ValueError("Must provide either 'dataset' or 'dataset_id'")
     if dataset is not None and dataset_id is not None:
         raise ValueError("Cannot provide both 'dataset' and 'dataset_id'")
+    if dataset_version is not None and (dataset_id is None or project_id is None):
+        raise ValueError("'dataset_version' requires 'dataset_id' and 'project_id'")
+    if dataset_version is not None and dataset_version < 1:
+        raise ValueError("'dataset_version' must be 1 or greater")
     if project is not None:
         warnings.warn(
             "The 'project' argument to evaluate() is deprecated and ignored. "
@@ -1378,10 +1430,38 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
             raise ValueError(f"Dataset not found: {dataset_id}")
         dataset_obj = ds_response.datasets[0]
 
-        # Dataset.datapoints is List[str] (IDs only), fetch each datapoint.
-        # The fetch goes through the core, which never warns, for the same
-        # reason as the dataset read. It returns a typed GetDatapointResponse
-        # Pydantic model whose `.datapoint` field is List[Datapoint].
+        if dataset_version is not None:
+            assert project_id is not None, "validated with dataset_version"
+            try:
+                version_datapoints = client.datasets._list_version_datapoints(
+                    project_id, dataset_id, dataset_version
+                )
+            except HTTPException as e:
+                # The data plane answers a missing permission with the same
+                # 404 as a missing version, so the message names every cause.
+                if e.status_code != 404:
+                    raise
+                raise ValueError(
+                    f"Cannot read version {dataset_version} of dataset "
+                    f"{dataset_id}. The dataset has not reached this version, "
+                    "the data plane does not support dataset versions, or the "
+                    "data plane API key lacks project.datapoint.list."
+                ) from e
+            for dp in version_datapoints:
+                dataset_list.append(
+                    {
+                        "inputs": dp.inputs or {},
+                        "ground_truth": dp.ground_truth,
+                        "id": dp.id,
+                    }
+                )
+                datapoint_ids.append(dp.id)
+
+        # Without a version, Dataset.datapoints is List[str] (IDs only), so
+        # fetch each datapoint. The fetch goes through the core, which never
+        # warns, for the same reason as the dataset read. It returns a typed
+        # GetDatapointResponse Pydantic model whose `.datapoint` field is
+        # List[Datapoint].
         #
         # Catch ONLY the exception types that represent a fetch failure
         # we can reasonably skip and keep going on (HTTP errors from the
@@ -1389,7 +1469,7 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         # — AttributeError, TypeError, KeyError, etc. — indicates a real
         # bug we want to surface immediately rather than silently produce
         # an empty datapoint list.
-        if dataset_obj.datapoints:
+        elif dataset_obj.datapoints:
             for dp_id in dataset_obj.datapoints:
                 try:
                     dp_response = client.datapoints._get(dp_id, project_id=project_id)
@@ -1468,6 +1548,10 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         metadata=run_metadata,
         status="pending",
     )
+    # Without dataset_version, the data plane records the dataset's latest
+    # version when it creates the run, which is after dataset_list was read.
+    if dataset_version is not None:
+        run_data["dataset_version"] = dataset_version
 
     if verbose:
         logger.info("DEBUG - After prepare_run_request_data:")
@@ -1503,33 +1587,40 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
             max_workers,
         )
 
-    execution_results = run_experiment(
-        function=function,
-        dataset=dataset_list,
-        datapoint_ids=datapoint_ids,
-        server_url=server_url,
-        experiment_context=context,
-        api_key=api_key,
-        ingestion_api_key=ingestion_api_key,
-        max_workers=max_workers,
-        verbose=verbose,
-        instrumentors=instrumentors,
-        evaluators=evaluators,
-    )
+    try:
+        execution_results = run_experiment(
+            function=function,
+            dataset=dataset_list,
+            datapoint_ids=datapoint_ids,
+            server_url=server_url,
+            experiment_context=context,
+            api_key=api_key,
+            ingestion_api_key=ingestion_api_key,
+            max_workers=max_workers,
+            verbose=verbose,
+            instrumentors=instrumentors,
+            evaluators=evaluators,
+        )
 
-    if verbose:
-        logger.info("Enriching sessions with outputs and ground_truth")
+        if verbose:
+            logger.info("Enriching sessions with outputs and ground_truth")
 
-    for result in execution_results:
-        session_id = result.get("session_id")
-        if session_id:
-            _enrich_session_with_results(
-                session_id=session_id,
-                outputs=result.get("outputs"),
-                ground_truth=result.get("ground_truth"),
-                client=client,
-                verbose=verbose,
-            )
+        for result in execution_results:
+            session_id = result.get("session_id")
+            if session_id:
+                _enrich_session_with_results(
+                    session_id=session_id,
+                    outputs=result.get("outputs"),
+                    ground_truth=result.get("ground_truth"),
+                    client=client,
+                    verbose=verbose,
+                )
+    except KeyboardInterrupt:
+        _end_run_early(run_id, "cancelled", client=client, project_id=project_id)
+        raise
+    except BaseException:
+        _end_run_early(run_id, "failed", client=client, project_id=project_id)
+        raise
 
     _update_run_with_results(
         run_id=run_id,

@@ -47,7 +47,8 @@ if sys.version_info >= (3, 13):
 else:
     from typing_extensions import deprecated
 
-from honeyhive._generated.api_config import APIConfig
+from honeyhive._generated.api_config import APIConfig, _raise_http_exception
+from honeyhive._generated.models import DatasetVersionDatapoint
 from honeyhive._generated.models import (
     GetExperimentRunMetricsResponse as _GetExperimentRunMetricsResponse,
 )
@@ -140,6 +141,7 @@ from honeyhive.models import (
     ListEvaluatorVersionsResponse,
     MetricItem,
     Pagination,
+    PatchDatasetVersionResponse,
     PostEventBatchRequest,
     PostEventBatchResponse,
     PostEventRequest,
@@ -177,6 +179,10 @@ logger = logging.getLogger(__name__)
 # Real-world URL length limits (8-16 KB) cap practical array sizes at ~170-340
 # items for typical 26-char IDs. Batching at 100 keeps us safely within bounds.
 QUERY_BATCH_SIZE = 100
+
+# The largest page the dataset version datapoints endpoint serves. A read takes
+# as many pages as the version needs.
+_VERSION_DATAPOINTS_PAGE_LIMIT = 100
 
 # Default read timeout for event export requests (seconds).
 # The default httpx timeout of 5s is too low for large exports (e.g. 7500 events
@@ -433,6 +439,26 @@ def _split_dataset_update(
     return request.dataset_id, body
 
 
+def _version_label_request(
+    project_id: str, dataset_id: str, version: int, label: Optional[str]
+) -> Tuple[str, Dict[str, Optional[str]]]:
+    """The path and body that set or clear one dataset version's label.
+
+    The generated ``updateDatasetVersion`` drops a ``None`` label from the
+    body, and the API refuses a body without ``label``. This body keeps the
+    ``None``, which the API reads as clearing the label.
+    """
+    path = f"/v1/projects/{project_id}/datasets/{dataset_id}/versions/{version}"
+    return path, {"label": label}
+
+
+def _version_label_response(response: httpx.Response) -> PatchDatasetVersionResponse:
+    """The labeled version, or the API's error raised as ``HTTPException``."""
+    if response.status_code != 200:
+        _raise_http_exception("updateDatasetVersion", response)
+    return PatchDatasetVersionResponse(**response.json())
+
+
 class _MetricUpdateBody(UpdateMetricRequest):
     """A metric update request whose dump leaves out ``id``."""
 
@@ -444,10 +470,11 @@ def _split_metric_update(
 ) -> Tuple[str, UpdateMetricBody]:
     """The metric an update request names, and the body without it.
 
-    The path-id operation takes ``metric_id`` in its path and refuses it in
-    the body. The body is the request's own JSON without ``id``. The id is
-    not checked here: an empty one sends a request the server refuses, and
-    raising before sending would change the exception a caller catches.
+    Both path-id operations, the flat one and the project-scoped one, take
+    ``metric_id`` in their path and refuse it in the body. The body is the
+    request's own JSON without ``id``. The id is not checked here: an empty
+    one sends a request the server refuses, and raising before sending would
+    change the exception a caller catches.
     """
     body = _MetricUpdateBody.model_construct(**dict(request))
     # The generated function only calls ``model_dump(exclude_none=True)`` on
@@ -819,14 +846,24 @@ class EvaluatorsAPI(BaseAPI):
         project_id: str,
         page: Optional[int] = None,
         limit: Optional[int] = None,
+        published: Optional[bool] = None,
+        type: Optional[str] = None,
     ) -> ListEvaluatorsResponse:
-        """List active evaluators with their latest definitions.
+        """List active evaluators, optionally filtered by definition type.
+
+        Set ``published=True`` to select published definitions.
+        The ``type`` filter accepts ``python``, ``llm``, or ``human``.
 
         Accepted keys:
             Data plane fine-grained API key with ``project.evaluator.list``
         """
         return evaluators_svc.listEvaluators(
-            self._data_plane_api_config, project_id=project_id, page=page, limit=limit
+            self._data_plane_api_config,
+            project_id=project_id,
+            page=page,
+            limit=limit,
+            published=published,
+            type=type,
         )
 
     async def list_async(
@@ -835,14 +872,24 @@ class EvaluatorsAPI(BaseAPI):
         project_id: str,
         page: Optional[int] = None,
         limit: Optional[int] = None,
+        published: Optional[bool] = None,
+        type: Optional[str] = None,
     ) -> ListEvaluatorsResponse:
-        """Asynchronously list active evaluators with their latest definitions.
+        """Asynchronously list active evaluators, optionally filtered by definition type.
+
+        Set ``published=True`` to select published definitions.
+        The ``type`` filter accepts ``python``, ``llm``, or ``human``.
 
         Accepted keys:
             Data plane fine-grained API key with ``project.evaluator.list``
         """
         return await evaluators_svc_async.listEvaluators(
-            self._data_plane_api_config, project_id=project_id, page=page, limit=limit
+            self._data_plane_api_config,
+            project_id=project_id,
+            page=page,
+            limit=limit,
+            published=published,
+            type=type,
         )
 
     def get(
@@ -1389,7 +1436,7 @@ class DatapointsAPI(BaseAPI):
     def delete(
         self, id: str, *, project_id: Optional[str] = None
     ) -> DeleteDatapointResponse:
-        """Delete a datapoint and remove it from every dataset that holds it.
+        """Delete a datapoint and remove it from every dataset and dataset version.
 
         Accepted keys:
             Data plane fine-grained API key with ``project_id``; Classic API key
@@ -1913,6 +1960,44 @@ class DatasetsAPI(BaseAPI):
             _warn_call_without_project_id("datasets", "remove_datapoint")
         return self._remove_datapoint(dataset_id, datapoint_id, project_id=project_id)
 
+    def set_version_label(
+        self,
+        dataset_id: str,
+        version: int,
+        label: Optional[str],
+        *,
+        project_id: str,
+    ) -> PatchDatasetVersionResponse:
+        """Set or clear the label of one dataset version.
+
+        A label saves no new version and leaves the version's datapoints as
+        they are.
+
+        Accepted keys:
+            Data plane fine-grained API key
+
+        Args:
+            dataset_id: The dataset that holds the version.
+            version: The version to label.
+            label: One line of 1-200 characters after trimming. ``None``
+                clears the label.
+            project_id: The project that owns the dataset.
+
+        Returns:
+            PatchDatasetVersionResponse with the labeled version.
+        """
+        api_config = self._data_plane_api_config
+        path, body = _version_label_request(project_id, dataset_id, version, label)
+        with httpx.Client(
+            base_url=api_config.base_path,
+            verify=api_config.verify,
+            timeout=api_config.timeout,
+        ) as client:
+            response = client.request(
+                "PATCH", path, headers=api_config.get_default_headers(), json=body
+            )
+        return _version_label_response(response)
+
     # Async methods
     async def list_async(
         self,
@@ -2008,6 +2093,31 @@ class DatasetsAPI(BaseAPI):
             dataset_id, datapoint_id, project_id=project_id
         )
 
+    async def set_version_label_async(
+        self,
+        dataset_id: str,
+        version: int,
+        label: Optional[str],
+        *,
+        project_id: str,
+    ) -> PatchDatasetVersionResponse:
+        """Set or clear the label of one dataset version asynchronously. See ``set_version_label()``.
+
+        Accepted keys:
+            Data plane fine-grained API key
+        """
+        api_config = self._data_plane_api_config
+        path, body = _version_label_request(project_id, dataset_id, version, label)
+        async with httpx.AsyncClient(
+            base_url=api_config.base_path,
+            verify=api_config.verify,
+            timeout=api_config.timeout,
+        ) as client:
+            response = await client.request(
+                "PATCH", path, headers=api_config.get_default_headers(), json=body
+            )
+        return _version_label_response(response)
+
     # Backwards compatible aliases
     def get_dataset(
         self, id: str, *, project_id: Optional[str] = None
@@ -2101,6 +2211,31 @@ class DatasetsAPI(BaseAPI):
             dataset_id=dataset_id,
             name=name,
         )
+
+    def _list_version_datapoints(
+        self, project_id: str, dataset_id: str, version: int
+    ) -> List[DatasetVersionDatapoint]:
+        """Every datapoint the dataset held at ``version``, read page by page.
+
+        Raises ``HTTPException`` with status 404 for a version the dataset has
+        not reached, for every version on a data plane without dataset
+        versioning, and for a key without ``project.datapoint.list``.
+        """
+        datapoints: List[DatasetVersionDatapoint] = []
+        page = 1
+        while True:
+            response = datasets_svc.listDatasetVersionDatapoints(
+                self._data_plane_api_config,
+                project_id=project_id,
+                dataset_id=dataset_id,
+                dataset_version=version,
+                page=page,
+                limit=_VERSION_DATAPOINTS_PAGE_LIMIT,
+            )
+            datapoints.extend(response.data)
+            if not response.pagination.has_next:
+                return datapoints
+            page += 1
 
     async def _list_async(
         self,
@@ -4328,9 +4463,6 @@ class MetricsAPI(BaseAPI):
     calls its private core, which sends the request and never warns. SDK code
     that reaches the operation calls the core, so the warning reaches only a
     caller who can pass ``project_id``.
-
-    Only the methods that list metrics take ``project_id``. Creating, updating
-    and deleting a metric take the classic API key.
     """
 
     # Sync methods
@@ -4363,32 +4495,59 @@ class MetricsAPI(BaseAPI):
             _warn_call_without_project_id("metrics", "list")
         return self._list(type=type, project_id=project_id)
 
-    def create(self, request: CreateMetricRequest) -> CreateMetricResponse:
+    def create(
+        self, request: CreateMetricRequest, *, project_id: Optional[str] = None
+    ) -> CreateMetricResponse:
         """Create a metric.
 
         Accepted keys:
-            Classic API key
-        """
-        return metrics_svc.createMetric(self._api_config, data=request)
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
 
-    def update(self, request: UpdateMetricRequest) -> UpdateMetricResponse:
+        Args:
+            request: The metric to create.
+            project_id: The project that owns the metric. Omitting it creates
+                it in the classic API key's project, which is deprecated.
+        """
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "create")
+        return self._create(request, project_id=project_id)
+
+    def update(
+        self, request: UpdateMetricRequest, *, project_id: Optional[str] = None
+    ) -> UpdateMetricResponse:
         """Update a metric.
 
         Accepted keys:
-            Classic API key
-        """
-        metric_id, body = _split_metric_update(request)
-        return metrics_svc.updateMetric(
-            self._api_config, metric_id=metric_id, data=body
-        )
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
 
-    def delete(self, id: str) -> DeleteMetricResponse:
+        Args:
+            request: The fields to update, with the metric's ``id``.
+            project_id: The project that owns the metric. Omitting it updates
+                it in the classic API key's project, which is deprecated.
+        """
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "update")
+        return self._update(request, project_id=project_id)
+
+    def delete(
+        self, id: str, *, project_id: Optional[str] = None
+    ) -> DeleteMetricResponse:
         """Delete a metric.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            id: The metric to delete.
+            project_id: The project that owns the metric. Omitting it deletes
+                it from the classic API key's project, which is deprecated.
         """
-        return metrics_svc.deleteMetric(self._api_config, metric_id=id)
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "delete")
+        return self._delete(id, project_id=project_id)
 
     # Async methods
     async def list_async(
@@ -4413,32 +4572,44 @@ class MetricsAPI(BaseAPI):
             _warn_call_without_project_id("metrics", "list_async")
         return await self._list_async(type=type, project_id=project_id)
 
-    async def create_async(self, request: CreateMetricRequest) -> CreateMetricResponse:
-        """Create a metric asynchronously.
+    async def create_async(
+        self, request: CreateMetricRequest, *, project_id: Optional[str] = None
+    ) -> CreateMetricResponse:
+        """Create a metric asynchronously. See ``create()``.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
         """
-        return await metrics_svc_async.createMetric(self._api_config, data=request)
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "create_async")
+        return await self._create_async(request, project_id=project_id)
 
-    async def update_async(self, request: UpdateMetricRequest) -> UpdateMetricResponse:
-        """Update a metric asynchronously.
+    async def update_async(
+        self, request: UpdateMetricRequest, *, project_id: Optional[str] = None
+    ) -> UpdateMetricResponse:
+        """Update a metric asynchronously. See ``update()``.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
         """
-        metric_id, body = _split_metric_update(request)
-        return await metrics_svc_async.updateMetric(
-            self._api_config, metric_id=metric_id, data=body
-        )
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "update_async")
+        return await self._update_async(request, project_id=project_id)
 
-    async def delete_async(self, id: str) -> DeleteMetricResponse:
-        """Delete a metric asynchronously.
+    async def delete_async(
+        self, id: str, *, project_id: Optional[str] = None
+    ) -> DeleteMetricResponse:
+        """Delete a metric asynchronously. See ``delete()``.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
         """
-        return await metrics_svc_async.deleteMetric(self._api_config, metric_id=id)
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "delete_async")
+        return await self._delete_async(id, project_id=project_id)
 
     # Backwards compatible aliases
     def get_metric(
@@ -4462,29 +4633,44 @@ class MetricsAPI(BaseAPI):
             _warn_call_without_project_id("metrics", "get_metric")
         return self._list(id=id, project_id=project_id)
 
-    def create_metric(self, request: CreateMetricRequest) -> CreateMetricResponse:
-        """Create a metric (backwards compatible alias).
+    def create_metric(
+        self, request: CreateMetricRequest, *, project_id: Optional[str] = None
+    ) -> CreateMetricResponse:
+        """Create a metric (backwards compatible alias). See ``create()``.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
         """
-        return self.create(request)
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "create_metric")
+        return self._create(request, project_id=project_id)
 
-    def update_metric(self, request: UpdateMetricRequest) -> UpdateMetricResponse:
-        """Update a metric (backwards compatible alias).
+    def update_metric(
+        self, request: UpdateMetricRequest, *, project_id: Optional[str] = None
+    ) -> UpdateMetricResponse:
+        """Update a metric (backwards compatible alias). See ``update()``.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
         """
-        return self.update(request)
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "update_metric")
+        return self._update(request, project_id=project_id)
 
-    def delete_metric(self, id: str) -> DeleteMetricResponse:
-        """Delete a metric (backwards compatible alias).
+    def delete_metric(
+        self, id: str, *, project_id: Optional[str] = None
+    ) -> DeleteMetricResponse:
+        """Delete a metric (backwards compatible alias). See ``delete()``.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
         """
-        return self.delete(id)
+        if project_id is None:
+            _warn_call_without_project_id("metrics", "delete_metric")
+        return self._delete(id, project_id=project_id)
 
     def list_metrics(
         self,
@@ -4543,84 +4729,334 @@ class MetricsAPI(BaseAPI):
             )
         return response.metrics
 
+    def _create(
+        self, request: CreateMetricRequest, *, project_id: Optional[str] = None
+    ) -> CreateMetricResponse:
+        """The request ``create()`` sends."""
+        if project_id is None:
+            return metrics_svc.createMetricLegacy(self._api_config, data=request)
+        return metrics_svc.createMetric(
+            self._data_plane_api_config, project_id=project_id, data=request
+        )
+
+    async def _create_async(
+        self, request: CreateMetricRequest, *, project_id: Optional[str] = None
+    ) -> CreateMetricResponse:
+        """The request ``create_async()`` sends."""
+        if project_id is None:
+            return await metrics_svc_async.createMetricLegacy(
+                self._api_config, data=request
+            )
+        return await metrics_svc_async.createMetric(
+            self._data_plane_api_config, project_id=project_id, data=request
+        )
+
+    def _update(
+        self, request: UpdateMetricRequest, *, project_id: Optional[str] = None
+    ) -> UpdateMetricResponse:
+        """The request ``update()`` sends."""
+        metric_id, body = _split_metric_update(request)
+        if project_id is None:
+            return metrics_svc.updateMetricLegacy(
+                self._api_config, metric_id=metric_id, data=body
+            )
+        return metrics_svc.updateMetric(
+            self._data_plane_api_config,
+            project_id=project_id,
+            metric_id=metric_id,
+            data=body,
+        )
+
+    async def _update_async(
+        self, request: UpdateMetricRequest, *, project_id: Optional[str] = None
+    ) -> UpdateMetricResponse:
+        """The request ``update_async()`` sends."""
+        metric_id, body = _split_metric_update(request)
+        if project_id is None:
+            return await metrics_svc_async.updateMetricLegacy(
+                self._api_config, metric_id=metric_id, data=body
+            )
+        return await metrics_svc_async.updateMetric(
+            self._data_plane_api_config,
+            project_id=project_id,
+            metric_id=metric_id,
+            data=body,
+        )
+
+    def _delete(
+        self, id: str, *, project_id: Optional[str] = None
+    ) -> DeleteMetricResponse:
+        """The request ``delete()`` sends."""
+        if project_id is None:
+            return metrics_svc.deleteMetricLegacy(self._api_config, metric_id=id)
+        return metrics_svc.deleteMetric(
+            self._data_plane_api_config, project_id=project_id, metric_id=id
+        )
+
+    async def _delete_async(
+        self, id: str, *, project_id: Optional[str] = None
+    ) -> DeleteMetricResponse:
+        """The request ``delete_async()`` sends."""
+        if project_id is None:
+            return await metrics_svc_async.deleteMetricLegacy(
+                self._api_config, metric_id=id
+            )
+        return await metrics_svc_async.deleteMetric(
+            self._data_plane_api_config, project_id=project_id, metric_id=id
+        )
+
 
 class MetricVersionsAPI(BaseAPI):
     """Metric Versions API.
 
     Each metric has an immutable history of versions; one version at a time is
     marked as deployed (used by evaluations). Versions are nested under the
-    parent metric at ``/v1/metrics/{metric_id}/versions``.
+    parent metric, at ``/v1/projects/{project_id}/metrics/{metric_id}/versions``
+    and at ``/v1/metrics/{metric_id}/versions``.
+
+    A method that takes ``project_id`` sends the request with the data plane
+    API key when given it, naming the project in the path. Without it, the
+    request acts on the classic API key's project, is sent with that key, and
+    issues a ``DeprecationWarning``.
+
+    Each such public method warns in its own name and then calls its private
+    core, which sends the request and never warns. SDK code that reaches the
+    operation calls the core, so the warning reaches only a caller who can pass
+    ``project_id``.
     """
 
     # Sync methods
-    def list(self, metric_id: str) -> GetMetricVersionsResponse:
+    def list(
+        self, metric_id: str, *, project_id: Optional[str] = None
+    ) -> GetMetricVersionsResponse:
         """List all versions for a metric, oldest-first.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            metric_id: The metric whose versions are listed.
+            project_id: The project that owns the metric. Omitting it lists the
+                versions of a metric in the classic API key's project, which is
+                deprecated.
         """
-        return metric_versions_svc.getMetricVersions(
-            self._api_config, metric_id=metric_id
-        )
+        if project_id is None:
+            _warn_call_without_project_id("metric_versions", "list")
+        return self._list(metric_id, project_id=project_id)
 
     def create(
-        self, metric_id: str, request: CreateMetricVersionRequest
+        self,
+        metric_id: str,
+        request: CreateMetricVersionRequest,
+        *,
+        project_id: Optional[str] = None,
     ) -> CreateMetricVersionResponse:
         """Create a new version of a metric.
 
         Set ``request.deploy_immediately = True`` to atomically mark the new
         version as deployed in the same transaction.
 
-        Accepted keys:
-            Classic API key
-        """
-        return metric_versions_svc.createMetricVersion(
-            self._api_config, metric_id=metric_id, data=request
-        )
+        A data plane API key needs ``project.metric.post`` for the project, and
+        also ``project.metric.put`` when ``request.deploy_immediately`` is true.
 
-    def deploy(self, metric_id: str, version_name: str) -> DeployMetricVersionResponse:
+        Accepted keys:
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            metric_id: The metric the version belongs to.
+            request: The version to create.
+            project_id: The project that owns the metric. Omitting it creates a
+                version of a metric in the classic API key's project, which is
+                deprecated.
+        """
+        if project_id is None:
+            _warn_call_without_project_id("metric_versions", "create")
+        return self._create(metric_id, request, project_id=project_id)
+
+    def deploy(
+        self, metric_id: str, version_name: str, *, project_id: Optional[str] = None
+    ) -> DeployMetricVersionResponse:
         """Deploy an existing version of a metric, replacing the live version.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            metric_id: The metric the version belongs to.
+            version_name: The version to deploy.
+            project_id: The project that owns the metric. Omitting it deploys a
+                version of a metric in the classic API key's project, which is
+                deprecated.
         """
-        return metric_versions_svc.deployMetricVersion(
-            self._api_config, metric_id=metric_id, version_name=version_name
-        )
+        if project_id is None:
+            _warn_call_without_project_id("metric_versions", "deploy")
+        return self._deploy(metric_id, version_name, project_id=project_id)
 
     # Async methods
-    async def list_async(self, metric_id: str) -> GetMetricVersionsResponse:
+    async def list_async(
+        self, metric_id: str, *, project_id: Optional[str] = None
+    ) -> GetMetricVersionsResponse:
         """List all versions for a metric asynchronously.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            metric_id: The metric whose versions are listed.
+            project_id: The project that owns the metric. Omitting it lists the
+                versions of a metric in the classic API key's project, which is
+                deprecated.
         """
-        return await metric_versions_svc_async.getMetricVersions(
-            self._api_config, metric_id=metric_id
-        )
+        if project_id is None:
+            _warn_call_without_project_id("metric_versions", "list_async")
+        return await self._list_async(metric_id, project_id=project_id)
 
     async def create_async(
-        self, metric_id: str, request: CreateMetricVersionRequest
+        self,
+        metric_id: str,
+        request: CreateMetricVersionRequest,
+        *,
+        project_id: Optional[str] = None,
     ) -> CreateMetricVersionResponse:
         """Create a new version of a metric asynchronously.
 
+        Set ``request.deploy_immediately = True`` to atomically mark the new
+        version as deployed in the same transaction.
+
+        A data plane API key needs ``project.metric.post`` for the project, and
+        also ``project.metric.put`` when ``request.deploy_immediately`` is true.
+
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            metric_id: The metric the version belongs to.
+            request: The version to create.
+            project_id: The project that owns the metric. Omitting it creates a
+                version of a metric in the classic API key's project, which is
+                deprecated.
         """
-        return await metric_versions_svc_async.createMetricVersion(
-            self._api_config, metric_id=metric_id, data=request
-        )
+        if project_id is None:
+            _warn_call_without_project_id("metric_versions", "create_async")
+        return await self._create_async(metric_id, request, project_id=project_id)
 
     async def deploy_async(
-        self, metric_id: str, version_name: str
+        self, metric_id: str, version_name: str, *, project_id: Optional[str] = None
     ) -> DeployMetricVersionResponse:
         """Deploy an existing version of a metric asynchronously.
 
         Accepted keys:
-            Classic API key
+            Data plane fine-grained API key with ``project_id``; Classic API key
+            without ``project_id`` (deprecated)
+
+        Args:
+            metric_id: The metric the version belongs to.
+            version_name: The version to deploy.
+            project_id: The project that owns the metric. Omitting it deploys a
+                version of a metric in the classic API key's project, which is
+                deprecated.
         """
+        if project_id is None:
+            _warn_call_without_project_id("metric_versions", "deploy_async")
+        return await self._deploy_async(metric_id, version_name, project_id=project_id)
+
+    # ---- Cores: send the request, never warn ----
+
+    def _list(
+        self, metric_id: str, *, project_id: Optional[str] = None
+    ) -> GetMetricVersionsResponse:
+        """The request ``list()`` sends."""
+        if project_id is None:
+            return metric_versions_svc.getMetricVersionsLegacy(
+                self._api_config, metric_id=metric_id
+            )
+        return metric_versions_svc.getMetricVersions(
+            self._data_plane_api_config, project_id=project_id, metric_id=metric_id
+        )
+
+    async def _list_async(
+        self, metric_id: str, *, project_id: Optional[str] = None
+    ) -> GetMetricVersionsResponse:
+        """The request ``list_async()`` sends."""
+        if project_id is None:
+            return await metric_versions_svc_async.getMetricVersionsLegacy(
+                self._api_config, metric_id=metric_id
+            )
+        return await metric_versions_svc_async.getMetricVersions(
+            self._data_plane_api_config, project_id=project_id, metric_id=metric_id
+        )
+
+    def _create(
+        self,
+        metric_id: str,
+        request: CreateMetricVersionRequest,
+        *,
+        project_id: Optional[str] = None,
+    ) -> CreateMetricVersionResponse:
+        """The request ``create()`` sends."""
+        if project_id is None:
+            return metric_versions_svc.createMetricVersionLegacy(
+                self._api_config, metric_id=metric_id, data=request
+            )
+        return metric_versions_svc.createMetricVersion(
+            self._data_plane_api_config,
+            project_id=project_id,
+            metric_id=metric_id,
+            data=request,
+        )
+
+    async def _create_async(
+        self,
+        metric_id: str,
+        request: CreateMetricVersionRequest,
+        *,
+        project_id: Optional[str] = None,
+    ) -> CreateMetricVersionResponse:
+        """The request ``create_async()`` sends."""
+        if project_id is None:
+            return await metric_versions_svc_async.createMetricVersionLegacy(
+                self._api_config, metric_id=metric_id, data=request
+            )
+        return await metric_versions_svc_async.createMetricVersion(
+            self._data_plane_api_config,
+            project_id=project_id,
+            metric_id=metric_id,
+            data=request,
+        )
+
+    def _deploy(
+        self, metric_id: str, version_name: str, *, project_id: Optional[str] = None
+    ) -> DeployMetricVersionResponse:
+        """The request ``deploy()`` sends."""
+        if project_id is None:
+            return metric_versions_svc.deployMetricVersionLegacy(
+                self._api_config, metric_id=metric_id, version_name=version_name
+            )
+        return metric_versions_svc.deployMetricVersion(
+            self._data_plane_api_config,
+            project_id=project_id,
+            metric_id=metric_id,
+            version_name=version_name,
+        )
+
+    async def _deploy_async(
+        self, metric_id: str, version_name: str, *, project_id: Optional[str] = None
+    ) -> DeployMetricVersionResponse:
+        """The request ``deploy_async()`` sends."""
+        if project_id is None:
+            return await metric_versions_svc_async.deployMetricVersionLegacy(
+                self._api_config, metric_id=metric_id, version_name=version_name
+            )
         return await metric_versions_svc_async.deployMetricVersion(
-            self._api_config, metric_id=metric_id, version_name=version_name
+            self._data_plane_api_config,
+            project_id=project_id,
+            metric_id=metric_id,
+            version_name=version_name,
         )
 
 
@@ -4926,7 +5362,9 @@ class HoneyHive:
         self.metrics = MetricsAPI(
             self._api_config, data_plane_api_key=self._data_plane_api_key
         )
-        self.metric_versions = MetricVersionsAPI(self._api_config)
+        self.metric_versions = MetricVersionsAPI(
+            self._api_config, data_plane_api_key=self._data_plane_api_key
+        )
         self.sessions = SessionsAPI(self._api_config, self._ingestion_api_key)
 
         # Alias for backwards compatibility

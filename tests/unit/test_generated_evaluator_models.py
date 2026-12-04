@@ -44,7 +44,9 @@ def test_definition_accepts_matching_model_and_round_trips(
             "additionalProperties": False,
         },
     }
-    if kind != "human":
+    if kind == "human":
+        config["score_form"] = {"input": {"type": "numeric", "control": "number"}}
+    else:
         config.update(
             sampling={"sampling_percentage": 100},
             filters={

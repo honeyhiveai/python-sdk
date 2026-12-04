@@ -14,6 +14,7 @@ from honeyhive.models import (
     EvaluatorMetadata,
     HumanEvaluatorConfig,
     HumanEvaluatorDefinition,
+    HumanScoreForm,
     ReplaceUpdateEvaluatorRequest,
     ScoreSchema,
 )
@@ -23,7 +24,12 @@ DATA_PLANE_KEY = "hh_fgdp_" + "A" * 24 + "_" + "b" * 64
 PROJECT_KEY = "hh_" + "x" * 32
 DEFINITION = {
     "type": "human",
-    "human": {"name": "Example", "metadata": {}, "score_schema": {}},
+    "human": {
+        "name": "Example",
+        "metadata": {},
+        "score_schema": {},
+        "score_form": {"input": {"type": "generic", "control": "json"}},
+    },
 }
 CREATE = CreateEvaluatorRequest.model_validate(
     {"slug": "example", "definition": DEFINITION}
@@ -31,7 +37,13 @@ CREATE = CreateEvaluatorRequest.model_validate(
 REPLACE = ReplaceUpdateEvaluatorRequest.model_validate({"definition": DEFINITION})
 CASES = [
     ("create", "createEvaluator", (CREATE,), {}, {"data": CREATE}),
-    ("list", "listEvaluators", (), {"page": 2, "limit": 5}, {"page": 2, "limit": 5}),
+    (
+        "list",
+        "listEvaluators",
+        (),
+        {"page": 2, "limit": 5, "published": True, "type": "human"},
+        {"page": 2, "limit": 5, "published": True, "type": "human"},
+    ),
     ("get", "getEvaluator", ("example",), {}, {"evaluator_id_or_slug": "example"}),
     (
         "replace",
@@ -154,6 +166,9 @@ def test_public_models_support_typed_definition_construction() -> None:
             name="Example",
             metadata=EvaluatorMetadata(),
             score_schema=ScoreSchema.model_validate({"type": "object"}),
+            score_form=HumanScoreForm.model_validate(
+                {"input": {"type": "generic", "control": "json"}}
+            ),
         ),
     )
     request = CreateEvaluatorRequest(slug="example", definition=definition)

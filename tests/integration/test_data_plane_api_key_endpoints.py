@@ -6,7 +6,7 @@ one exists, or through the data plane route otherwise. Coverage is checked by
 ``tests/unit/test_data_plane_operations_match_the_spec.py``, which runs where
 the spec is reachable; this module runs the entries where the server is.
 
-``evaluate()`` has a test of its own, because it is one call over several
+``evaluate()`` has tests of its own, because it is one call over several
 operations and also sends traces, which take the ingestion key. The event
 reads have one too, because ``events.export`` sends its request without a
 generated function, and ``OPERATIONS`` holds only what a generated function
@@ -211,6 +211,80 @@ def test_evaluate_runs_with_no_project_key_in_reach(
             assert run.status == "completed"
             # One session per datapoint, started on the ingestion key and
             # linked to the run by the data plane key's update.
+            assert len(run.event_ids) == 1
+        finally:
+            if run_id is not None:
+                data_plane.experiments.delete_run(run_id, project_id=real_project_id)
+            data_plane.datasets.delete(dataset_id, project_id=real_project_id)
+
+
+def test_evaluate_runs_at_a_pinned_dataset_version(
+    real_data_plane_api_key: str,
+    real_ingestion_api_key: str,
+    real_project_id: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """evaluate() with dataset_version runs the datapoints of that version only.
+
+    The second add makes version 2, so a run pinned to version 1 sees one
+    datapoint, records version 1, and links one session.
+    """
+    suffix = uuid.uuid4().hex[:8]
+    first_query = f"evaluate-pinned-{suffix}-1"
+    seen: List[Any] = []
+
+    def answer(datapoint: Dict[str, Any]) -> Dict[str, Any]:
+        query = datapoint["inputs"]["query"]
+        seen.append(query)
+        return {"answer": query}
+
+    def add(data_plane: HoneyHive, dataset_id: str, query: str) -> None:
+        data_plane.datasets.add_datapoints(
+            dataset_id,
+            AddDatapointsToDatasetRequest(
+                data=[{"query": query, "answer": "a"}],
+                mapping=DatapointMapping(inputs=["query"], ground_truth=["answer"]),
+            ),
+            project_id=real_project_id,
+        )
+
+    with monkeypatch.context() as env:
+        env.delenv("HH_API_KEY", raising=False)
+        env.delenv("HONEYHIVE_API_KEY", raising=False)
+        data_plane = HoneyHive(
+            data_plane_api_key=real_data_plane_api_key, base_url=data_plane_url()
+        )
+
+        dataset_id = data_plane.datasets.create(
+            CreateDatasetRequest(name=f"evaluate-pinned-{suffix}"),
+            project_id=real_project_id,
+        ).result.insertedId
+        run_id = None
+        try:
+            add(data_plane, dataset_id, first_query)
+            add(data_plane, dataset_id, f"evaluate-pinned-{suffix}-2")
+
+            result = evaluate(
+                function=answer,
+                dataset_id=dataset_id,
+                dataset_version=1,
+                project_id=real_project_id,
+                data_plane_api_key=real_data_plane_api_key,
+                ingestion_api_key=real_ingestion_api_key,
+                server_url=data_plane_url(),
+                name=f"evaluate-pinned-{suffix}",
+                max_workers=1,
+                print_results=False,
+            )
+            run_id = result.run_id
+
+            assert seen == [first_query]
+            run = data_plane.experiments.get_run(
+                run_id, project_id=real_project_id
+            ).evaluation
+            assert run.dataset_id == dataset_id
+            assert run.dataset_version == 1
+            assert run.status == "completed"
             assert len(run.event_ids) == 1
         finally:
             if run_id is not None:

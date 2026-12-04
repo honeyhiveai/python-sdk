@@ -187,7 +187,7 @@ print("✅ Subprocess integration test passed")
                 ],
                 # Reserve tokens for reasoning and the visible response.
                 max_completion_tokens=1024,
-                reasoning_effort="low",
+                reasoning_effort="medium",
             )
 
             # Verify response
