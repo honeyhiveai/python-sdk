@@ -12,7 +12,7 @@ Run:
     python examples/integrations/openinference_anthropic_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     ANTHROPIC_API_KEY
 """
 
@@ -29,15 +29,18 @@ from honeyhive import HoneyHiveTracer
 
 def main() -> None:
     """Run simple Anthropic message calls with HoneyHive tracing."""
-    if not os.getenv("HH_API_KEY"):
-        print("Set HH_API_KEY to your HoneyHive API key.", file=sys.stderr)
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        print(
+            "Set HH_INGESTION_API_KEY to your HoneyHive ingestion API key.",
+            file=sys.stderr,
+        )
         raise SystemExit(1)
     if not os.getenv("ANTHROPIC_API_KEY"):
         print("Set ANTHROPIC_API_KEY to your Anthropic API key.", file=sys.stderr)
         raise SystemExit(1)
     # 1. Initialize HoneyHive tracer
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_anthropic_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

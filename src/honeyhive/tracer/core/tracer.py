@@ -32,11 +32,15 @@ class HoneyHiveTracer(HoneyHiveTracerBase, TracerOperationsMixin, TracerContextM
 
     Example:
         >>> # New Pydantic config approach (recommended)
-        >>> config = TracerConfig(api_key="...", project="...", verbose=True)
+        >>> config = TracerConfig(
+        ...     ingestion_api_key="hh_ingst_...", project="...", verbose=True
+        ... )
         >>> tracer = HoneyHiveTracer(config=config)
         >>>
         >>> # Backwards compatible approach
-        >>> tracer = HoneyHiveTracer(api_key="...", project="...", verbose=True)
+        >>> tracer = HoneyHiveTracer(
+        ...     ingestion_api_key="hh_ingst_...", project="...", verbose=True
+        ... )
 
         >>> # Dynamic span creation
         >>> with tracer.start_span("operation") as span:

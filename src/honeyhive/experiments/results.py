@@ -19,7 +19,9 @@ Backend Endpoints, with the classic API key (deprecated):
 """
 
 import warnings
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, Type, TypeVar, cast
+
+from pydantic import BaseModel
 
 from honeyhive.api.client import _warn_call_without_project_id
 from honeyhive.experiments.models import (
@@ -27,6 +29,10 @@ from honeyhive.experiments.models import (
     DatapointResult,
     ExperimentResultSummary,
     RunComparisonResult,
+)
+from honeyhive.models.models import (
+    ExperimentDatapointScore,
+    ExperimentScoreComparison,
 )
 
 # Every value the project-scoped result and comparison operations accept for
@@ -155,6 +161,18 @@ def get_run_result(
     )
 
 
+_Score = TypeVar("_Score", bound=BaseModel)
+
+
+def _evaluations(payload: Dict[str, Any], model: Type[_Score]) -> List[_Score]:
+    """Normalize absent score lists and null entries from generated responses."""
+    return [
+        model.model_validate(score)
+        for score in payload.get("evaluations") or []
+        if score is not None
+    ]
+
+
 def _get_run_result(
     client: Any,
     run_id: str,
@@ -175,7 +193,12 @@ def _get_run_result(
 
     # Parse datapoints into DatapointResult objects
     raw_datapoints: List[Dict[str, Any]] = response.get("datapoints", [])
-    datapoints: List[DatapointResult] = [DatapointResult(**dp) for dp in raw_datapoints]
+    datapoints = [
+        DatapointResult(
+            **{**dp, "evaluations": _evaluations(dp, ExperimentDatapointScore)}
+        )
+        for dp in raw_datapoints
+    ]
 
     # Parse response into ExperimentResultSummary
     return ExperimentResultSummary(
@@ -186,6 +209,7 @@ def _get_run_result(
         failed=response.get("failed", []),
         metrics=AggregatedMetrics(**response.get("metrics", {})),
         datapoints=datapoints,
+        evaluations=response.get("evaluations"),
     )
 
 
@@ -359,4 +383,5 @@ def _compare_runs(
         new_only_datapoints=new_only_count,
         old_only_datapoints=old_only_count,
         metric_deltas=metric_deltas,
+        evaluations=_evaluations(response, ExperimentScoreComparison),
     )

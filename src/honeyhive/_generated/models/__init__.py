@@ -125,6 +125,7 @@ from .DeleteExperimentRunResponse import *
 from .DeleteMetricResponse import *
 from .DeleteResult import *
 from .DeployMetricVersionResponse import *
+from .EvaluationsAggregation import *
 from .Evaluator import *
 from .EvaluatorCodeExecution import *
 from .EvaluatorDefinition import *
@@ -143,9 +144,12 @@ from .EventMetricData import *
 from .EventMetricDataMetadata import *
 from .EventSearchFilter import *
 from .EventSearchFiltersArray import *
+from .ExperimentDatapointScore import *
 from .ExperimentRunObject import *
 from .ExperimentSchemaField import *
 from .ExperimentSchemaMappingEntry import *
+from .ExperimentScoreAggregate import *
+from .ExperimentScoreComparison import *
 from .ExportEventsResponse import *
 from .FiltersArray import *
 from .GetAnnotationQueueByIdResponse import *

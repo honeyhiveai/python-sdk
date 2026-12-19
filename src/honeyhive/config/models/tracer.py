@@ -7,10 +7,12 @@ constructors while maintaining backwards compatibility.
 The hybrid approach allows both old and new usage patterns:
 
 Old Usage (Backwards Compatible):
-    tracer = HoneyHiveTracer(api_key="...", project="...", verbose=True)
+    tracer = HoneyHiveTracer(
+        ingestion_api_key="hh_ingst_...", project="...", verbose=True
+    )
 
 New Usage (Recommended):
-    config = TracerConfig(api_key="...", project="...", verbose=True)
+    config = TracerConfig(ingestion_api_key="hh_ingst_...", project="...", verbose=True)
     tracer = HoneyHiveTracer(config=config)
 
 Validation degrades gracefully for values the tracer can do without: a missing
@@ -108,7 +110,8 @@ class TracerConfig(BaseHoneyHiveConfig):
     and adds tracer-specific parameters.
 
     Inherited Fields:
-        - api_key: HoneyHive API key for authentication
+        - api_key: Deprecated classic API key (from HH_API_KEY). Use
+          ingestion_api_key instead.
         - ingestion_api_key: Ingestion API key for sending traces and events
           (optional; api_key is used when unset)
         - server_url: Custom HoneyHive server URL (from HH_API_URL env var)
@@ -126,7 +129,7 @@ class TracerConfig(BaseHoneyHiveConfig):
 
     Example:
         >>> config = TracerConfig(
-        ...     api_key="hh_1234567890abcdef",
+        ...     ingestion_api_key="hh_ingst_...",
         ...     project="my-llm-project",
         ...     session_name="user-chat-session",
         ...     source="production",
@@ -136,7 +139,7 @@ class TracerConfig(BaseHoneyHiveConfig):
 
         # Backwards compatible usage still works:
         >>> tracer = HoneyHiveTracer(
-        ...     api_key="hh_1234567890abcdef",
+        ...     ingestion_api_key="hh_ingst_...",
         ...     project="my-llm-project",
         ...     verbose=True
         ... )

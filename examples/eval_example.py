@@ -220,7 +220,7 @@ def calculate_aggregate_metrics(results: List[Dict[str, Any]]) -> Dict[str, floa
 if __name__ == "__main__":
     # Initialize tracer with explicit server URL from environment
     tracer = HoneyHiveTracer.init(
-        api_key=os.environ.get("HH_API_KEY"),
+        ingestion_api_key=os.environ.get("HH_INGESTION_API_KEY"),
         session_name=f"{DATASET_NAME}-{datetime.now().strftime('%Y%m%d-%H%M%S')}",
         source="eval-example",
         server_url=os.environ.get("HH_API_URL"),

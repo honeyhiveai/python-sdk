@@ -29,7 +29,7 @@ Requirements:
     pip install honeyhive google-adk openinference-instrumentation-google-adk
 
 Environment Variables:
-    HH_API_KEY: Your HoneyHive API key
+    HH_INGESTION_API_KEY: Your HoneyHive ingestion API key
     GOOGLE_API_KEY: Your Google API key (from https://aistudio.google.com/apikey)
 
 References:
@@ -1146,12 +1146,12 @@ async def main():
         print(f"⏱️  Custom rate limit delay: {RATE_LIMIT_DELAY}s between calls")
 
     # Check required environment variables
-    hh_api_key = os.getenv("HH_API_KEY")
+    hh_ingestion_api_key = os.getenv("HH_INGESTION_API_KEY")
     google_api_key = os.getenv("GOOGLE_API_KEY")
 
-    if not all([hh_api_key, google_api_key]):
+    if not all([hh_ingestion_api_key, google_api_key]):
         print("❌ Missing required environment variables:")
-        print("   - HH_API_KEY: Your HoneyHive API key")
+        print("   - HH_INGESTION_API_KEY: Your HoneyHive ingestion API key")
         print("   - GOOGLE_API_KEY: Your Google API key")
         return False
 
@@ -1175,7 +1175,7 @@ async def main():
 
         # Initialize HoneyHive tracer
         tracer = HoneyHiveTracer.init(
-            api_key=hh_api_key,
+            ingestion_api_key=hh_ingestion_api_key,
             session_name=Path(__file__).stem,
             source="google_adk_exercise",
         )

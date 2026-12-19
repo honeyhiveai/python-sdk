@@ -20,7 +20,6 @@ from typing import Any, Dict
 from honeyhive import HoneyHive, HoneyHiveTracer
 
 # Set environment variables for configuration
-os.environ["HH_API_KEY"] = "demo-api-key-for-testing"
 os.environ["HH_SOURCE"] = "development"
 
 
@@ -38,7 +37,7 @@ def demonstrate_verbose_constructor():
 
     # Method 1: Enable verbose mode via constructor
     client = HoneyHive(
-        api_key="demo-api-key",  # This will fail, but we'll see verbose logs
+        data_plane_api_key=os.getenv("HH_DATA_PLANE_API_KEY"),
         verbose=True,
         test_mode=True,  # Use test mode to avoid real API calls
     )
@@ -63,7 +62,7 @@ def demonstrate_verbose_environment():
     print("✓ Set HH_DEBUG_MODE=true environment variable")
 
     # Create client that will automatically use verbose mode
-    client = HoneyHive(api_key="demo-api-key", test_mode=True)
+    client = HoneyHive(test_mode=True)
 
     print(f"✓ Client automatically uses verbose mode: {client.verbose}")
     print("✓ Environment variables override constructor defaults")
@@ -78,7 +77,7 @@ def demonstrate_tracer_verbose():
 
     # Initialize tracer with verbose logging
     tracer = HoneyHiveTracer.init(
-        api_key="demo-api-key",
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="development",
         test_mode=True,  # Use test mode
     )
@@ -105,7 +104,8 @@ def demonstrate_api_debugging():
 
     # Create client with verbose mode for debugging
     client = HoneyHive(
-        api_key="invalid-api-key-for-demo",  # Intentionally invalid
+        # Well-formed, but not a real key
+        data_plane_api_key="hh_fgdp_" + "A" * 24 + "_" + "b" * 64,
         verbose=True,
         test_mode=False,  # Disable test mode to see real API errors
     )
@@ -154,7 +154,7 @@ def demonstrate_configuration_debugging():
     verbose_env_vars = [
         "HH_VERBOSE",
         "HH_DEBUG_MODE",
-        "HH_API_KEY",
+        "HH_INGESTION_API_KEY",
         "HH_SOURCE",
         "HH_TEST_MODE",
     ]
@@ -175,7 +175,7 @@ def demonstrate_practical_debugging():
     print("Scenario 1: Authentication Issues")
     print("  Problem: API calls return 401 Unauthorized")
     print("  Solution: Verbose logs show exact request headers and API key format")
-    print("  Command: client = HoneyHive(api_key='your-key', verbose=True)")
+    print("  Command: client = HoneyHive(verbose=True)  # reads HH_DATA_PLANE_API_KEY")
     print()
 
     print("Scenario 2: Network Connectivity")

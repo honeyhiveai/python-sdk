@@ -18,7 +18,7 @@ from honeyhive.tracer.processing.context import (
 
 # Initialize HoneyHive tracer
 tracer = HoneyHiveTracer.init(
-    api_key=os.getenv("HH_API_KEY"),
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     source="user-service",
 )
 
@@ -107,6 +107,7 @@ def health():
 if __name__ == "__main__":
     print("👤 User Service starting on port 5001...")
     print(
-        "Environment: HH_API_KEY =", "✓ Set" if os.getenv("HH_API_KEY") else "✗ Missing"
+        "Environment: HH_INGESTION_API_KEY =",
+        "✓ Set" if os.getenv("HH_INGESTION_API_KEY") else "✗ Missing",
     )
     app.run(port=5001, debug=True, use_reloader=False)

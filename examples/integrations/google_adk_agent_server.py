@@ -18,7 +18,7 @@ from honeyhive.tracer.processing.context import with_distributed_trace_context
 
 # Initialize HoneyHive tracer
 tracer = HoneyHiveTracer.init(
-    api_key=os.getenv("HH_API_KEY"),
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     source="google-adk-agent-server",
     verbose=True,
 )

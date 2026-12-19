@@ -1168,10 +1168,8 @@ class TestOTLPJSONExporterAnyValueMapping:
         assert OTLPJSONExporter._to_otlp_any_value(True) == {"boolValue": True}
         assert OTLPJSONExporter._to_otlp_any_value(False) == {"boolValue": False}
 
-    def test_bytes_attribute_falls_back_to_string(self) -> None:
-        # OTel Python attribute spec doesn't include bytes; if one sneaks
-        # through, we stringify rather than crash.
-        assert OTLPJSONExporter._to_otlp_any_value(b"abc") == {"stringValue": "b'abc'"}
+    def test_bytes_attribute_preserved_as_base64(self) -> None:
+        assert OTLPJSONExporter._to_otlp_any_value(b"abc") == {"bytesValue": "YWJj"}
 
     def test_list_attribute_recurses(self) -> None:
         assert OTLPJSONExporter._to_otlp_any_value([1, 2, 3]) == {

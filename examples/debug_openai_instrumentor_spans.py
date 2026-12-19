@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 load_dotenv(".env.dotenv")
 load_dotenv()  # Fallback to .env
 
-# The tracer reads HH_API_KEY and HH_API_URL itself, so only OpenAI's key is
+# The tracer reads HH_INGESTION_API_KEY and HH_API_URL itself, so only OpenAI's key is
 # read here.
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
@@ -56,8 +56,8 @@ def init_honeyhive_tracer(session_name: str):
         session_name=session_name,
         verbose=True,  # CRITICAL: Enable verbose logging
     )
-    if not tracer.config.api_key:
-        print("ERROR: HH_API_KEY not set in environment")
+    if not tracer.config.ingestion_api_key:
+        print("ERROR: HH_INGESTION_API_KEY not set in environment")
         sys.exit(1)
     print(f"Server URL: {tracer.config.server_url}")
 
@@ -314,7 +314,7 @@ if __name__ == "__main__":
 ║                                                                            ║
 ║ REQUIRED ENVIRONMENT VARIABLES:                                            ║
 ║   - OPENAI_API_KEY                                                        ║
-║   - HH_API_KEY                                                            ║
+║   - HH_INGESTION_API_KEY                                                  ║
 ║   - HH_API_URL (optional)                                                 ║
 ║                                                                            ║
 ║ GREP COMMANDS TO EXTRACT SPAN DATA:                                       ║

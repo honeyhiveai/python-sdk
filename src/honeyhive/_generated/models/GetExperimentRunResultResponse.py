@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional, Union
 from pydantic import BaseModel, Field
 
 from .DatapointResult import DatapointResult
+from .EvaluationsAggregation import EvaluationsAggregation
 from .EventDetail import EventDetail
 from .ExperimentRunObject import ExperimentRunObject
 from .MetricsAggregation import MetricsAggregation
@@ -34,6 +35,10 @@ class GetExperimentRunResultResponse(BaseModel):
     failed: List[str] = Field(validation_alias="failed")
 
     metrics: MetricsAggregation = Field(validation_alias="metrics")
+
+    evaluations: Optional[EvaluationsAggregation] = Field(
+        validation_alias="evaluations", default=None
+    )
 
     datapoints: List[DatapointResult] = Field(validation_alias="datapoints")
 

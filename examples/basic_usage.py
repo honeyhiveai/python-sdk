@@ -21,7 +21,6 @@ from honeyhive import HoneyHive, HoneyHiveTracer, trace
 from honeyhive.config.models import TracerConfig
 
 # Set environment variables for configuration
-os.environ["HH_API_KEY"] = "your-api-key-here"
 os.environ["HH_SOURCE"] = "development"
 
 
@@ -42,7 +41,7 @@ def main():
     # Method 1: Traditional .init() Method (Backwards Compatible - Recommended)
     print("\n🔄 Method 1: Traditional .init() Method (Backwards Compatible)")
     tracer_traditional = HoneyHiveTracer.init(
-        api_key="your-api-key",
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="production",
         verbose=True,
     )
@@ -52,7 +51,11 @@ def main():
 
     # Method 2: Modern Pydantic Config Objects (New Pattern)
     print("\n🆕 Method 2: Modern Config Objects (New Pattern)")
-    config = TracerConfig(api_key="your-api-key", source="production", verbose=True)
+    config = TracerConfig(
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
+        source="production",
+        verbose=True,
+    )
     tracer_modern = HoneyHiveTracer(config=config)
     print(f"✓ Modern tracer initialized (session: {tracer_modern.session_id})")
 
@@ -156,7 +159,7 @@ def main():
 
     # Initialize API client
     client = HoneyHive(
-        api_key="your-api-key-here",
+        data_plane_api_key=os.getenv("HH_DATA_PLANE_API_KEY"),
         test_mode=True,  # Use test mode for examples
     )
     print("✓ API client initialized")

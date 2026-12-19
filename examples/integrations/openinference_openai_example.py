@@ -12,7 +12,7 @@ Run:
     python examples/integrations/openinference_openai_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     OPENAI_API_KEY
 """
 
@@ -29,15 +29,18 @@ from honeyhive import HoneyHiveTracer
 
 def main() -> None:
     """Run simple OpenAI chat completions with HoneyHive tracing."""
-    if not os.getenv("HH_API_KEY"):
-        print("Set HH_API_KEY to your HoneyHive API key.", file=sys.stderr)
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        print(
+            "Set HH_INGESTION_API_KEY to your HoneyHive ingestion API key.",
+            file=sys.stderr,
+        )
         raise SystemExit(1)
     if not os.getenv("OPENAI_API_KEY"):
         print("Set OPENAI_API_KEY to your OpenAI API key.", file=sys.stderr)
         raise SystemExit(1)
     # 1. Initialize HoneyHive tracer
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_openai_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

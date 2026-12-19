@@ -15,7 +15,7 @@ Run:
     uv run python examples/integrations/crewai_integration.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     OPENAI_API_KEY
     HH_API_URL (optional, defaults to production; also read from env automatically)
     HH_SOURCE (optional, defaults to "python_sdk_example")
@@ -34,7 +34,7 @@ MODEL = "openai/gpt-4o-mini"
 
 # Module-level tracer so @trace decorators below can reference it at decoration time.
 tracer = HoneyHiveTracer.init(
-    api_key=os.getenv("HH_API_KEY"),
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     session_name="crewai_integration_example",
     source=os.getenv("HH_SOURCE", "python_sdk_example"),
 )

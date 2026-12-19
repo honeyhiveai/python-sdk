@@ -33,6 +33,11 @@ from honeyhive.experiments.models import (
     RunComparisonResult,
 )
 from honeyhive.experiments.results import compare_runs, get_run_metrics, get_run_result
+from honeyhive.models import (
+    ExperimentDatapointScore,
+    ExperimentScoreAggregate,
+    ExperimentScoreComparison,
+)
 from tests.integration._spec_operations import require_spec, spec_parameter_enum
 
 PROJECT_ID = "project-123"
@@ -334,6 +339,8 @@ class TestGetRunResultParsing:
         assert isinstance(result, ExperimentResultSummary)
         assert result.run_id == "run-123"
         assert result.status == "completed"
+        assert result.evaluations is None
+        assert result.datapoints[0].evaluations == []
         assert result.success is True
         assert result.passed == ["dp-1", "dp-2"]
         assert result.failed == ["dp-3"]
@@ -343,6 +350,43 @@ class TestGetRunResultParsing:
             "values": [0.8, 0.9],
         }
         assert [dp.datapoint_id for dp in result.datapoints] == ["dp-1", "dp-3"]
+
+    def test_evaluator_scores_are_separate_from_metrics(
+        self, data_plane_client: Mock, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Zero values survive parsing and event names print as literal text."""
+        score = {
+            "field": "evaluations.accuracy.score",
+            "event_name": "[red]",
+            "event_type": "model",
+        }
+        data_plane_client.experiments._get_result.return_value = {
+            **RESULT_RESPONSE,
+            "evaluations": {
+                "aggregation_function": "average",
+                "details": [{**score, "aggregate": 0, "values": [0]}],
+            },
+            "datapoints": [
+                {"datapoint_id": "dp-1", "evaluations": [{**score, "value": 0}]},
+                {"datapoint_id": "dp-3", "evaluations": None},
+            ],
+        }
+
+        result = get_run_result(data_plane_client, "run-123", PROJECT_ID)
+
+        assert result.metrics.list_metrics() == ["accuracy"]
+        assert result.evaluations is not None
+        assert result.evaluations.aggregation_function == "average"
+        assert isinstance(result.evaluations.details[0], ExperimentScoreAggregate)
+        assert isinstance(result.datapoints[0].evaluations[0], ExperimentDatapointScore)
+        assert result.evaluations.details[0].values == [0]
+        assert result.datapoints[0].evaluations[0].value == 0
+        assert result.datapoints[1].evaluations == []
+        result.print_table()
+        output = capsys.readouterr().out
+        assert "Evaluator Scores" in output
+        assert "[red]" in output
+        assert "0.0000" in output
 
     def test_parses_a_response_with_no_metrics(self, data_plane_client: Mock) -> None:
         """A run with nothing aggregated yields empty metrics, not an error."""
@@ -388,6 +432,42 @@ class TestCompareRunsParsing:
         assert result.list_improved_metrics() == ["accuracy"]
         assert result.list_degraded_metrics() == ["latency"]
 
+    def test_comparisons_keep_event_metadata(self, data_plane_client: Mock) -> None:
+        """The same field can occur on different named events and beside a metric."""
+        score = {
+            "field": "evaluations.accuracy.score",
+            "event_name": "predict",
+            "old_aggregate": 0,
+            "new_aggregate": 1,
+            "old_values": [0],
+            "new_values": [1],
+            "found_count": 1,
+            "improved_count": 1,
+            "degraded_count": 0,
+            "same_count": 0,
+            "improved": ["dp-1"],
+            "degraded": [],
+            "same": [],
+        }
+        data_plane_client.experiments._compare_runs.return_value = {
+            **COMPARE_RESPONSE,
+            "evaluations": [
+                {**score, "event_type": "model"},
+                {**score, "event_name": "retrieve", "event_type": "tool"},
+            ],
+        }
+
+        result = compare_runs(data_plane_client, "run-new", "run-old", PROJECT_ID)
+
+        assert [(item.event_name, item.event_type) for item in result.evaluations] == [
+            ("predict", "model"),
+            ("retrieve", "tool"),
+        ]
+        assert isinstance(result.evaluations[0], ExperimentScoreComparison)
+        assert result.evaluations[0].old_aggregate == 0
+        assert result.evaluations[0].improved == ["dp-1"]
+        assert result.list_improved_metrics() == ["accuracy"]
+
     def test_parses_a_comparison_with_nothing_in_common(
         self, data_plane_client: Mock
     ) -> None:
@@ -401,3 +481,4 @@ class TestCompareRunsParsing:
 
         assert result.common_datapoints == 0
         assert result.metric_deltas == {}
+        assert result.evaluations == []

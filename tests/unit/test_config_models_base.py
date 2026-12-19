@@ -209,8 +209,11 @@ class TestBaseHoneyHiveConfig:
 
         api_key_field = schema["properties"]["api_key"]
         assert "description" in api_key_field
-        assert "examples" in api_key_field
-        assert "hh_" in str(api_key_field["examples"])
+
+        ingestion_api_key_field = schema["properties"]["ingestion_api_key"]
+        assert "description" in ingestion_api_key_field
+        assert "examples" in ingestion_api_key_field
+        assert "hh_ingst_" in str(ingestion_api_key_field["examples"])
 
         project_field = schema["properties"]["project"]
         assert "description" in project_field

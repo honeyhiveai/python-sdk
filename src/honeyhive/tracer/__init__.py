@@ -6,7 +6,7 @@ Users should import from this module rather than internal submodules for stabili
 Example:
     from honeyhive.tracer import HoneyHiveTracer, trace, enrich_span
 
-    tracer = HoneyHiveTracer.init(api_key="...", project="...")
+    tracer = HoneyHiveTracer.init(ingestion_api_key="hh_ingst_...", project="...")
 
     @trace(tracer=tracer)
     def my_function():

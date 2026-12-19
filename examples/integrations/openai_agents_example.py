@@ -15,7 +15,7 @@ Run:
     uv run python examples/integrations/openai_agents_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     OPENAI_API_KEY
     HH_SOURCE (optional, defaults to "python_sdk_example")
 """
@@ -197,7 +197,7 @@ async def run_agents_as_tools_scenario() -> None:
 
 async def main() -> None:
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openai_agents_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

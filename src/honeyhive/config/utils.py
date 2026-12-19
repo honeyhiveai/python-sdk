@@ -45,7 +45,7 @@ def merge_configs_with_params(
 
     Example:
         >>> # Using config objects
-        >>> tracer_cfg = TracerConfig(api_key="hh_123", verbose=True)
+        >>> tracer_cfg = TracerConfig(ingestion_api_key="hh_ingst_...", verbose=True)
         >>> session_cfg = SessionConfig(inputs={"user": "123"})
         >>> merged = merge_configs_with_params(
         ...     config=tracer_cfg,
@@ -54,7 +54,7 @@ def merge_configs_with_params(
 
         >>> # Using individual parameters (backwards compatible)
         >>> merged = merge_configs_with_params(
-        ...     api_key="hh_123",
+        ...     ingestion_api_key="hh_ingst_...",
         ...     verbose=True,
         ...     inputs={"user": "123"}
         ... )
@@ -149,13 +149,13 @@ def create_unified_config(
 
     Example:
         >>> # Basic usage
-        >>> config = TracerConfig(api_key="key", project="proj")
+        >>> config = TracerConfig(ingestion_api_key="hh_ingst_...", project="proj")
         >>> unified = create_unified_config(config=config)
-        >>> unified.api_key  # "key" (TracerConfig at root)
+        >>> unified.ingestion_api_key  # "hh_ingst_..." (TracerConfig at root)
         >>> unified.http.timeout  # 30.0 (HTTPClientConfig nested)
 
         >>> # Field collision handling (SessionConfig overrides TracerConfig)
-        >>> tracer_cfg = TracerConfig(api_key="key1", session_id=None)
+        >>> tracer_cfg = TracerConfig(ingestion_api_key="hh_ingst_...", session_id=None)
         >>> session_cfg = SessionConfig(session_id="550e8400-...")
         >>> unified = create_unified_config(
         ...     config=tracer_cfg, session_config=session_cfg

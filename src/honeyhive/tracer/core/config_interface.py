@@ -26,7 +26,7 @@ class TracerConfigInterface:
     directly and is not a live path inside the SDK.
 
     Examples:
-        >>> tracer = HoneyHiveTracer(api_key="key", project="test")
+        >>> tracer = HoneyHiveTracer(ingestion_api_key="hh_ingst_...", project="test")
         >>>
         >>> # Attribute-style access - TracerConfig at root
         >>> print(tracer.config.api_key)

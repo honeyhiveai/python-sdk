@@ -7,6 +7,7 @@ with the recommended HoneyHiveTracer.init() initialization pattern.
 """
 
 import asyncio
+import os
 import time
 
 from honeyhive import HoneyHiveTracer, trace, trace_class
@@ -14,7 +15,7 @@ from honeyhive.models import EventType
 
 # Initialize tracer using the recommended pattern
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     source="development",
 )
 

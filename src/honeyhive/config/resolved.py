@@ -346,8 +346,8 @@ class ResolvedConfig:
 class EnvSettingsSourceWithout(EnvSettingsSource):
     """The built-in environment source, minus the fields the resolver owns.
 
-    Without this, pydantic-settings would read ``HH_API_KEY`` and, through the
-    prefix, ``HH_SERVER_URL`` on its own, and the latter would beat
+    Without this, pydantic-settings would read the key variables and, through
+    the prefix, ``HH_SERVER_URL`` on its own, and the latter would beat
     ``HH_API_URL`` instead of ranking below it.
     """
 

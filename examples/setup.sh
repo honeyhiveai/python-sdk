@@ -43,11 +43,11 @@ fi
 # Check environment variables
 echo "🔍 Checking environment variables..."
 
-if [ -z "$HH_API_KEY" ]; then
-    echo "⚠️  HH_API_KEY is not set"
-    echo "   Set it with: export HH_API_KEY='your_honeyhive_api_key'"
+if [ -z "$HH_INGESTION_API_KEY" ]; then
+    echo "⚠️  HH_INGESTION_API_KEY is not set"
+    echo "   Set it with: export HH_INGESTION_API_KEY='your_honeyhive_ingestion_api_key'"
 else
-    echo "✅ HH_API_KEY is set"
+    echo "✅ HH_INGESTION_API_KEY is set"
 fi
 
 if [ -z "$HH_SOURCE" ]; then
@@ -94,7 +94,6 @@ cd examples
 echo "Testing basic tracing example..."
 python3 -c "
 import os
-os.environ.setdefault('HH_API_KEY', 'test-key')
 os.environ.setdefault('HH_SOURCE', 'test')
 
 try:
@@ -114,7 +113,6 @@ fi
 echo "Testing enhanced tracing demo..."
 python3 -c "
 import os
-os.environ.setdefault('HH_API_KEY', 'test-key')
 os.environ.setdefault('HH_SOURCE', 'test')
 
 try:
@@ -134,8 +132,8 @@ echo ""
 echo "🎉 Setup completed successfully!"
 echo ""
 echo "📋 Next steps:"
-echo "1. Set your HoneyHive API key:"
-echo "   export HH_API_KEY='your_honeyhive_api_key'"
+echo "1. Set your HoneyHive ingestion API key:"
+echo "   export HH_INGESTION_API_KEY='your_honeyhive_ingestion_api_key'"
 echo ""
 echo "2. Set your source name:"
 echo "   export HH_SOURCE='your_source_name'"

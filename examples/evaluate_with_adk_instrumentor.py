@@ -12,7 +12,9 @@ Requirements:
     pip install google-adk openinference-instrumentation-google-adk
 
 Environment variables:
-    HH_API_KEY: Your HoneyHive API key
+    HH_DATA_PLANE_API_KEY: Your HoneyHive data plane API key
+    HH_INGESTION_API_KEY: Your HoneyHive ingestion API key
+    PROJECT_ID: Your HoneyHive project ID
     GOOGLE_API_KEY: Your Google API key for Gemini
 """
 
@@ -161,7 +163,9 @@ if __name__ == "__main__":
         function=evaluation_function,
         dataset=dataset,
         evaluators=[check_response_contains],
-        api_key=os.environ["HH_API_KEY"],
+        project_id=os.environ["PROJECT_ID"],
+        data_plane_api_key=os.environ["HH_DATA_PLANE_API_KEY"],
+        ingestion_api_key=os.environ["HH_INGESTION_API_KEY"],
         name=f"adk-eval-{datetime.datetime.now().isoformat()}",
         instrumentors=[lambda: GoogleADKInstrumentor()],
         verbose=True,

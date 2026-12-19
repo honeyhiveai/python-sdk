@@ -9,7 +9,7 @@ Requirements:
     pip install honeyhive boto3 openinference-instrumentation-bedrock
 
 Environment Variables:
-    HH_API_KEY: Your HoneyHive API key
+    HH_INGESTION_API_KEY: Your HoneyHive ingestion API key
     AWS_ACCESS_KEY_ID: Your AWS access key
     AWS_SECRET_ACCESS_KEY: Your AWS secret key
     AWS_SESSION_TOKEN: Your AWS session token (optional, for temporary credentials)
@@ -30,7 +30,7 @@ async def main():
     """Main example demonstrating AWS Bedrock integration with HoneyHive."""
 
     # Check required environment variables
-    hh_api_key = os.getenv("HH_API_KEY")
+    hh_ingestion_api_key = os.getenv("HH_INGESTION_API_KEY")
     aws_access_key = os.getenv("AWS_ACCESS_KEY_ID")
     aws_secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
     aws_session_token = os.getenv(
@@ -38,9 +38,9 @@ async def main():
     )  # Optional for temporary credentials
     aws_region = os.getenv("AWS_REGION", "us-east-1")
 
-    if not hh_api_key:
+    if not hh_ingestion_api_key:
         print("❌ Missing required HoneyHive environment variables:")
-        print("   - HH_API_KEY: Your HoneyHive API key")
+        print("   - HH_INGESTION_API_KEY: Your HoneyHive ingestion API key")
         print("\nSet these environment variables and try again.")
         return False
 
@@ -77,7 +77,7 @@ async def main():
         # 2. Initialize HoneyHive tracer
         print("🔧 Setting up HoneyHive tracer...")
         tracer = HoneyHiveTracer.init(
-            api_key=hh_api_key,
+            ingestion_api_key=hh_ingestion_api_key,
             session_name=Path(__file__).stem,  # Use filename as session name
             source="bedrock_example",
         )

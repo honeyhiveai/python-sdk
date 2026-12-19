@@ -295,7 +295,7 @@ def demonstrate_basic_multi_framework():
     # Initialize HoneyHive
     print("1. Initializing HoneyHive tracer...")
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="multi-framework-basic",
         test_mode=True,
         verbose=False,
@@ -347,7 +347,7 @@ def demonstrate_workflow_orchestration():
 
     # Initialize HoneyHive
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="workflow-orchestrator",
         test_mode=True,
         verbose=False,
@@ -406,7 +406,7 @@ def demonstrate_context_propagation():
 
     # Initialize HoneyHive
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="context-demo",
         test_mode=True,
         verbose=False,
@@ -481,7 +481,7 @@ def demonstrate_performance_monitoring():
 
     # Initialize HoneyHive
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="performance-demo",
         test_mode=True,
         verbose=False,
@@ -566,8 +566,8 @@ def main():
     print()
 
     # Environment check
-    if not os.getenv("HH_API_KEY"):
-        print("⚠️  HH_API_KEY not set - using demo mode")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        print("⚠️  HH_INGESTION_API_KEY not set - using demo mode")
     print()
 
     try:

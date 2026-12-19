@@ -19,6 +19,7 @@ from opentelemetry import baggage, context, trace
 from opentelemetry.context import Context
 
 from ...models import UpdateEventRequest
+from ...utils.evaluation_scores import EvaluationScores
 from ...utils.logger import safe_log
 from ..lifecycle import force_flush_tracer, shutdown_tracer
 from ..processing.context import get_current_baggage
@@ -156,7 +157,9 @@ class TracerContextMixin(TracerContextInterface):
         Examples:
             Basic session enrichment::
 
-                tracer = HoneyHiveTracer.init(api_key="...", project="...")
+                tracer = HoneyHiveTracer.init(
+                    ingestion_api_key="hh_ingst_...", project="..."
+                )
 
                 # Enrich with user properties
                 tracer.enrich_session(
@@ -287,7 +290,9 @@ class TracerContextMixin(TracerContextInterface):
             Session ID if successful, None otherwise
 
         Example:
-            >>> tracer = HoneyHiveTracer(api_key="...", project="...")
+            >>> tracer = HoneyHiveTracer(
+            ...     ingestion_api_key="hh_ingst_...", project="..."
+            ... )
             >>> session_id = tracer.session_start()
             >>> print(f"Created session: {session_id}")
         """
@@ -365,7 +370,9 @@ class TracerContextMixin(TracerContextInterface):
                 from fastapi import FastAPI, Request
                 from honeyhive import HoneyHiveTracer, trace
 
-                tracer = HoneyHiveTracer.init(api_key="...", project="my-api")
+                tracer = HoneyHiveTracer.init(
+                    ingestion_api_key="hh_ingst_...", project="my-api"
+                )
                 app = FastAPI()
 
                 @app.middleware("http")
@@ -643,7 +650,9 @@ class TracerContextMixin(TracerContextInterface):
         Example:
             Using with_session for scoped tracing::
 
-                tracer = HoneyHiveTracer.init(api_key="...", project="my-app")
+                tracer = HoneyHiveTracer.init(
+                    ingestion_api_key="hh_ingst_...", project="my-app"
+                )
 
                 with tracer.with_session("user-req", inputs={"q": query}) as sid:
                     # All spans here use this session
@@ -815,6 +824,8 @@ class TracerContextMixin(TracerContextInterface):
         error: Optional[str] = None,
         event_id: Optional[str] = None,
         update_event_id: Optional[str] = None,
+        *,
+        evaluations: Optional[EvaluationScores] = None,
         **kwargs: Any,
     ) -> bool:
         """Enrich current span with dynamic attribute management.
@@ -835,6 +846,7 @@ class TracerContextMixin(TracerContextInterface):
             metadata: Metadata to add (automatically prefixed with
                 'honeyhive_metadata.')
             metrics: Metrics to add (automatically prefixed with 'honeyhive_metrics.')
+            evaluations: JSON score objects keyed by evaluator slug.
             feedback: Feedback to add (automatically prefixed with
                 'honeyhive_feedback.')
             inputs: Inputs to add (automatically prefixed with 'honeyhive_inputs.')
@@ -856,7 +868,9 @@ class TracerContextMixin(TracerContextInterface):
             Basic enrichment with metadata::
 
                 from honeyhive import trace
-                tracer = HoneyHiveTracer.init(api_key="...", project="...")
+                tracer = HoneyHiveTracer.init(
+                    ingestion_api_key="hh_ingst_...", project="..."
+                )
 
                 @trace(tracer=tracer, event_type="tool")
                 def process_data(input_text):
@@ -904,6 +918,7 @@ class TracerContextMixin(TracerContextInterface):
                 attributes=attributes,
                 metadata=metadata,
                 metrics=metrics,
+                evaluations=evaluations,
                 feedback=feedback,
                 inputs=inputs,
                 outputs=outputs,

@@ -322,6 +322,22 @@ def _warn_ignored_metric_filters(method: str) -> None:
     )
 
 
+def _warn_deprecated_configuration_write(method: str) -> None:
+    """Warn that a method that creates, updates or deletes a configuration was called.
+
+    No data plane route writes configurations, so the warning names no
+    replacement. The ``stacklevel`` counts the frames
+    ``_warn_call_without_project_id`` counts by default, so this is called only
+    from the body of a public method of a ``BaseAPI`` subclass. ``method``
+    names that method, so an alias warns in its own name.
+    """
+    warnings.warn(
+        f"configurations.{method}() is deprecated and will be removed in v2.0.",
+        DeprecationWarning,
+        stacklevel=4,
+    )
+
+
 # The bounds the older export operation gives a date range that has only one.
 # The project-scoped search requires both.
 _SEARCH_EARLIEST = "1970-01-01T00:00:00.000Z"
@@ -1132,8 +1148,10 @@ class ConfigurationsAPI(BaseAPI):
     that reaches the operation calls the core, so the warning reaches only a
     caller who can pass ``project_id``.
 
-    Only the methods that list configurations take ``project_id``. Creating,
-    updating and deleting a configuration take the classic API key.
+    Only the methods that list configurations take ``project_id``. The methods
+    that create, update and delete a configuration are deprecated, because no
+    data plane route writes configurations. Each of them, alias included, also
+    warns in its own name and then calls its private core.
     """
 
     # Sync methods
@@ -1158,35 +1176,57 @@ class ConfigurationsAPI(BaseAPI):
             _warn_call_without_project_id("configurations", "list")
         return self._list(project_id=project_id)
 
+    @deprecated(
+        "configurations.create() is deprecated and will be removed in v2.0.",
+        category=None,
+    )
     def create(
         self, request: CreateConfigurationRequest
     ) -> CreateConfigurationResponse:
         """Create a configuration.
 
-        Accepted keys:
-            Classic API key
-        """
-        return configs_svc.createConfiguration(self._api_config, data=request)
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
 
+        Accepted keys:
+            Classic API key (deprecated)
+        """
+        _warn_deprecated_configuration_write("create")
+        return self._create("create", request)
+
+    @deprecated(
+        "configurations.update() is deprecated and will be removed in v2.0.",
+        category=None,
+    )
     def update(
         self, id: str, request: UpdateConfigurationRequest
     ) -> UpdateConfigurationResponse:
         """Update a configuration.
 
-        Accepted keys:
-            Classic API key
-        """
-        return configs_svc.updateConfiguration(
-            self._api_config, configId=id, data=request
-        )
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
 
+        Accepted keys:
+            Classic API key (deprecated)
+        """
+        _warn_deprecated_configuration_write("update")
+        return self._update("update", id, request)
+
+    @deprecated(
+        "configurations.delete() is deprecated and will be removed in v2.0.",
+        category=None,
+    )
     def delete(self, id: str) -> DeleteConfigurationResponse:
         """Delete a configuration.
 
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
+
         Accepted keys:
-            Classic API key
+            Classic API key (deprecated)
         """
-        return configs_svc.deleteConfiguration(self._api_config, configId=id)
+        _warn_deprecated_configuration_write("delete")
+        return self._delete("delete", id)
 
     # Async methods
     async def list_async(
@@ -1210,39 +1250,57 @@ class ConfigurationsAPI(BaseAPI):
             _warn_call_without_project_id("configurations", "list_async")
         return await self._list_async(project_id=project_id)
 
+    @deprecated(
+        "configurations.create_async() is deprecated and will be removed in v2.0.",
+        category=None,
+    )
     async def create_async(
         self, request: CreateConfigurationRequest
     ) -> CreateConfigurationResponse:
         """Create a configuration asynchronously.
 
-        Accepted keys:
-            Classic API key
-        """
-        return await configs_svc_async.createConfiguration(
-            self._api_config, data=request
-        )
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
 
+        Accepted keys:
+            Classic API key (deprecated)
+        """
+        _warn_deprecated_configuration_write("create_async")
+        return await self._create_async("create_async", request)
+
+    @deprecated(
+        "configurations.update_async() is deprecated and will be removed in v2.0.",
+        category=None,
+    )
     async def update_async(
         self, id: str, request: UpdateConfigurationRequest
     ) -> UpdateConfigurationResponse:
         """Update a configuration asynchronously.
 
-        Accepted keys:
-            Classic API key
-        """
-        return await configs_svc_async.updateConfiguration(
-            self._api_config, configId=id, data=request
-        )
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
 
+        Accepted keys:
+            Classic API key (deprecated)
+        """
+        _warn_deprecated_configuration_write("update_async")
+        return await self._update_async("update_async", id, request)
+
+    @deprecated(
+        "configurations.delete_async() is deprecated and will be removed in v2.0.",
+        category=None,
+    )
     async def delete_async(self, id: str) -> DeleteConfigurationResponse:
         """Delete a configuration asynchronously.
 
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
+
         Accepted keys:
-            Classic API key
+            Classic API key (deprecated)
         """
-        return await configs_svc_async.deleteConfiguration(
-            self._api_config, configId=id
-        )
+        _warn_deprecated_configuration_write("delete_async")
+        return await self._delete_async("delete_async", id)
 
     # Backwards compatible aliases
     def get_configuration(
@@ -1262,33 +1320,60 @@ class ConfigurationsAPI(BaseAPI):
             _warn_call_without_project_id("configurations", "get_configuration")
         return self._list(project_id=project_id)
 
+    @deprecated(
+        "configurations.create_configuration() is deprecated and will be removed in "
+        "v2.0.",
+        category=None,
+    )
     def create_configuration(
         self, request: CreateConfigurationRequest
     ) -> CreateConfigurationResponse:
         """Create a configuration (backwards compatible alias).
 
-        Accepted keys:
-            Classic API key
-        """
-        return self.create(request)
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
 
+        Accepted keys:
+            Classic API key (deprecated)
+        """
+        _warn_deprecated_configuration_write("create_configuration")
+        return self._create("create_configuration", request)
+
+    @deprecated(
+        "configurations.update_configuration() is deprecated and will be removed in "
+        "v2.0.",
+        category=None,
+    )
     def update_configuration(
         self, id: str, request: UpdateConfigurationRequest
     ) -> UpdateConfigurationResponse:
         """Update a configuration (backwards compatible alias).
 
-        Accepted keys:
-            Classic API key
-        """
-        return self.update(id, request)
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
 
+        Accepted keys:
+            Classic API key (deprecated)
+        """
+        _warn_deprecated_configuration_write("update_configuration")
+        return self._update("update_configuration", id, request)
+
+    @deprecated(
+        "configurations.delete_configuration() is deprecated and will be removed in "
+        "v2.0.",
+        category=None,
+    )
     def delete_configuration(self, id: str) -> DeleteConfigurationResponse:
         """Delete a configuration (backwards compatible alias).
 
+        Deprecated: configurations cannot be written with a data plane API
+        key, and this method will be removed in v2.0.
+
         Accepted keys:
-            Classic API key
+            Classic API key (deprecated)
         """
-        return self.delete(id)
+        _warn_deprecated_configuration_write("delete_configuration")
+        return self._delete("delete_configuration", id)
 
     def list_configurations(
         self, project: Optional[str] = None, *, project_id: Optional[str] = None
@@ -1327,6 +1412,49 @@ class ConfigurationsAPI(BaseAPI):
                 self._data_plane_api_config, project_id=project_id
             )
         return response.configurations
+
+    # Each write core takes the public method's name, so a call without a
+    # classic API key is refused in the name the caller used.
+
+    def _create(
+        self, method: str, request: CreateConfigurationRequest
+    ) -> CreateConfigurationResponse:
+        self._require_classic_api_key(f"configurations.{method}")
+        return configs_svc.createConfiguration(self._api_config, data=request)
+
+    def _update(
+        self, method: str, id: str, request: UpdateConfigurationRequest
+    ) -> UpdateConfigurationResponse:
+        self._require_classic_api_key(f"configurations.{method}")
+        return configs_svc.updateConfiguration(
+            self._api_config, configId=id, data=request
+        )
+
+    def _delete(self, method: str, id: str) -> DeleteConfigurationResponse:
+        self._require_classic_api_key(f"configurations.{method}")
+        return configs_svc.deleteConfiguration(self._api_config, configId=id)
+
+    async def _create_async(
+        self, method: str, request: CreateConfigurationRequest
+    ) -> CreateConfigurationResponse:
+        self._require_classic_api_key(f"configurations.{method}")
+        return await configs_svc_async.createConfiguration(
+            self._api_config, data=request
+        )
+
+    async def _update_async(
+        self, method: str, id: str, request: UpdateConfigurationRequest
+    ) -> UpdateConfigurationResponse:
+        self._require_classic_api_key(f"configurations.{method}")
+        return await configs_svc_async.updateConfiguration(
+            self._api_config, configId=id, data=request
+        )
+
+    async def _delete_async(self, method: str, id: str) -> DeleteConfigurationResponse:
+        self._require_classic_api_key(f"configurations.{method}")
+        return await configs_svc_async.deleteConfiguration(
+            self._api_config, configId=id
+        )
 
 
 class DatapointsAPI(BaseAPI):
@@ -2582,6 +2710,9 @@ class EventsAPI(BaseAPI):
                 stacklevel=3,
             )
 
+        self._require_classic_api_key(
+            "events.get_by_session_id", "events.export() with project_id"
+        )
         result = self._export(
             project=project,
             filters=[
@@ -2968,6 +3099,9 @@ class EventsAPI(BaseAPI):
                 stacklevel=3,
             )
 
+        self._require_classic_api_key(
+            "events.get_by_session_id_async", "events.export_async() with project_id"
+        )
         result = await self._export_async(
             project=project,
             filters=[
@@ -5141,12 +5275,11 @@ class HoneyHive:
     Provides an ergonomic interface to the HoneyHive API with both
     sync and async methods.
 
-    Each method's "Accepted keys" section names the API keys it can send. A
-    classic API key is passed as ``api_key``, an ingestion API key as
-    ``ingestion_api_key``, and a data plane fine-grained API key as
-    ``data_plane_api_key``. Where a method names a typed key beside a classic
-    API key, the classic API key is deprecated. Each key type, and where to
-    create one, is described at
+    Each method's "Accepted keys" section names the API keys it can send. An
+    ingestion API key is passed as ``ingestion_api_key`` and a data plane
+    fine-grained API key as ``data_plane_api_key``. Where a method names a
+    typed key beside a classic API key, the classic API key is deprecated.
+    Each key type, and where to create one, is described at
     <https://docs.honeyhive.ai/v2/workspace/api-keys#key-types>.
 
     Example::
@@ -5211,8 +5344,8 @@ class HoneyHive:
         client is built by ``_initialize`` from the parameters still in use.
 
         Args:
-            api_key: HoneyHive API key (typically starts with ``hh_``).
-                     Falls back to HH_API_KEY environment variable.
+            api_key: Deprecated classic API key. Also read from HH_API_KEY.
+                     Use data_plane_api_key and ingestion_api_key instead.
             ingestion_api_key: Ingestion API key (starts with ``hh_ingst_``) sent
                      with requests that create sessions or write events. Falls
                      back to the HH_INGESTION_API_KEY environment variable, then
@@ -5397,7 +5530,7 @@ class HoneyHive:
 
     @property
     def api_key(self) -> str:
-        """Get the HoneyHive API key."""
+        """The deprecated classic API key, or an empty string when none is set."""
         return self._api_key
 
     @property

@@ -12,7 +12,7 @@ Run:
     python examples/integrations/openinference_azure_openai_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     AZURE_OPENAI_API_KEY
     AZURE_OPENAI_ENDPOINT
     AZURE_OPENAI_DEPLOYMENT  (optional, defaults to "gpt-4o-mini")
@@ -32,7 +32,7 @@ def main() -> None:
     """Run simple Azure OpenAI chat completions with HoneyHive tracing."""
     # 1. Initialize HoneyHive tracer
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_azure_openai_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

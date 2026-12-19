@@ -20,7 +20,7 @@ pip install honeyhive[openinference-openai] flask requests
 Set up your environment variables:
 
 ```bash
-export HH_API_KEY="your-honeyhive-api-key"
+export HH_INGESTION_API_KEY="your-honeyhive-ingestion-api-key"
 export OPENAI_API_KEY="your-openai-api-key"
 ```
 

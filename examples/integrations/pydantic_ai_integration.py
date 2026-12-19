@@ -9,7 +9,7 @@ Run:
     uv run python examples/integrations/pydantic_ai_integration.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     ANTHROPIC_API_KEY       (or key for whichever provider MODEL uses)
     PYDANTIC_AI_MODEL       (optional, defaults to "anthropic:claude-haiku-4-5")
     HH_SOURCE               (optional, defaults to "python_sdk_example")
@@ -200,7 +200,7 @@ async def run_streaming_scenario() -> None:
 
 async def main() -> None:
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="pydantic_ai_integration_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

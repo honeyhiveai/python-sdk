@@ -9,7 +9,7 @@ Demonstrates:
 Requirements: pip install honeyhive google-adk openinference-instrumentation-google-adk requests
 
 Environment:
-- HH_API_KEY, GOOGLE_API_KEY (required)
+- HH_INGESTION_API_KEY, GOOGLE_API_KEY (required)
 - AGENT_SERVER_URL (optional, default: http://localhost:5003)
 """
 
@@ -42,7 +42,7 @@ def init_honeyhive_telemetry() -> HoneyHiveTracer:
     """Initialize HoneyHive tracer and Google ADK instrumentor."""
     # Initialize tracer
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name=Path(__file__).stem,
         source="google_adk_conditional_agents",
     )

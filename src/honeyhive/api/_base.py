@@ -7,7 +7,7 @@ This module provides base functionality that can be extended for features like:
 - Custom error handling
 """
 
-from typing import Any, Dict, Literal
+from typing import Any, Dict, Literal, Optional
 
 from honeyhive._clock import _stamp_call
 from honeyhive._generated.api_config import APIConfig
@@ -16,8 +16,8 @@ ApiKeyKind = Literal["project", "ingestion", "data_plane"]
 
 _MISSING_API_KEY_MESSAGES: Dict[ApiKeyKind, str] = {
     "project": (
-        "Missing classic API key: provide api_key or set the HH_API_KEY "
-        "environment variable"
+        "Missing project_id: pass project_id, and provide data_plane_api_key or "
+        "set the HH_DATA_PLANE_API_KEY environment variable"
     ),
     "ingestion": (
         "Missing ingestion API key: provide ingestion_api_key or set the "
@@ -33,13 +33,14 @@ _MISSING_API_KEY_MESSAGES: Dict[ApiKeyKind, str] = {
 class MissingApiKeyError(ValueError):
     """Raised by an operation when no key it can use is configured.
 
-    It is raised before anything is sent. An ingestion operation uses the
-    classic API key when no ingestion key is configured, so it names the
-    ingestion key only when neither is. An operation that takes the data plane
-    key accepts no other key, so it names the data plane key whenever that key
-    is absent. An operation that needs several keys at once, such as
-    ``evaluate()`` with ``project_id``, names every key that is missing in one
-    error.
+    It is raised before anything is sent. A method called without
+    ``project_id`` names ``project_id`` and the data plane key, the path that
+    serves it. An ingestion operation uses the classic API key when no
+    ingestion key is configured, so it names the ingestion key only when
+    neither is. An operation that takes the data plane key accepts no other
+    key, so it names the data plane key whenever that key is absent. An
+    operation that needs several keys at once, such as ``evaluate()`` with
+    ``project_id``, names every key that is missing in one error.
 
     Attributes:
         key_kind: The kind of key the operation requires. When several keys
@@ -54,6 +55,27 @@ class MissingApiKeyError(ValueError):
         )
         self.key_kind = key_kind
         self.key_kinds = key_kinds
+
+
+class _ClassicOnlyMissingApiKeyError(MissingApiKeyError):
+    """Raised by a deprecated method that only a classic API key can call.
+
+    Such a method takes no ``project_id``, so the remedy the ``project``
+    message names does not apply to it. The key kind stays ``project``, so a
+    caller that catches ``MissingApiKeyError`` or reads ``key_kind`` sees the
+    same error as from any other call that needs the classic key.
+    """
+
+    def __init__(self, method: str, replacement: Optional[str] = None) -> None:
+        super().__init__("project")
+        message = (
+            f"Missing classic API key: {method}() is deprecated and works only "
+            "with an existing classic API key"
+        )
+        if replacement is not None:
+            message += f". Use {replacement} instead."
+        # Replaces the message the base class built from the key kind.
+        self.args = (message,)
 
 
 class BaseAPI:
@@ -118,6 +140,23 @@ class BaseAPI:
         if not self._config.access_token:
             raise MissingApiKeyError("project")
         return self._config
+
+    def _require_classic_api_key(
+        self, method: str, replacement: Optional[str] = None
+    ) -> None:
+        """Refuse a deprecated classic-only method when no classic key is configured.
+
+        Args:
+            method: The method as the caller named it, for example
+                ``"configurations.create"``.
+            replacement: What to call instead, when the method has a
+                replacement.
+
+        Raises:
+            _ClassicOnlyMissingApiKeyError: No classic API key is configured.
+        """
+        if not self._config.access_token:
+            raise _ClassicOnlyMissingApiKeyError(method, replacement)
 
     def _typed_api_config(self, key: str, key_kind: ApiKeyKind) -> APIConfig:
         """The configuration carrying a typed key.

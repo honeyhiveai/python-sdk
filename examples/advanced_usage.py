@@ -30,7 +30,6 @@ from honeyhive.config.models import SessionConfig, TracerConfig
 from honeyhive.models import EventType
 
 # Set environment variables for configuration
-os.environ["HH_API_KEY"] = "your-api-key-here"
 os.environ["HH_SOURCE"] = "development"
 
 
@@ -50,12 +49,10 @@ def main():
 
     # Create tracers for different environments - from docs
     prod_tracer = HoneyHiveTracer.init(
-        api_key="prod-key",
         source="prod",
     )
 
     dev_tracer = HoneyHiveTracer.init(
-        api_key="dev-key",
         source="dev",
     )
 

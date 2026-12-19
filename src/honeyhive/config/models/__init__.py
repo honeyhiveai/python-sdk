@@ -8,21 +8,27 @@ The hybrid approach allows both old and new usage patterns:
 ## Tracer Configuration
 
 Old Usage (Backwards Compatible):
-    >>> tracer = HoneyHiveTracer(api_key="...", project="...", verbose=True)
+    >>> tracer = HoneyHiveTracer(
+    ...     ingestion_api_key="hh_ingst_...", project="...", verbose=True
+    ... )
 
 New Usage (Recommended):
     >>> from honeyhive.config.models import TracerConfig
-    >>> config = TracerConfig(api_key="...", project="...", verbose=True)
+    >>> config = TracerConfig(
+    ...     ingestion_api_key="hh_ingst_...", project="...", verbose=True
+    ... )
     >>> tracer = HoneyHiveTracer(config=config)
 
 ## API Client Configuration (Future)
 
 Old Usage (Current):
-    >>> client = HoneyHive(bearer_auth="...", server_url="...", timeout_ms=30000)
+    >>> client = HoneyHive(
+    ...     data_plane_api_key="hh_fgdp_...", server_url="...", timeout=30.0
+    ... )
 
 New Usage (Future):
     >>> from honeyhive.config.models import APIClientConfig
-    >>> config = APIClientConfig(api_key="...", server_url="...", timeout=30.0)
+    >>> config = APIClientConfig(server_url="...", timeout=30.0)
     >>> client = HoneyHive(config=config)
 
 ## Architecture

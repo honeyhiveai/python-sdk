@@ -30,7 +30,7 @@ def enrich_session(
     **Recommended Pattern (v1.0+):**
     Use the tracer instance method for explicit tracer reference::
 
-        tracer = HoneyHiveTracer.init(api_key="...", project="...")
+        tracer = HoneyHiveTracer.init(ingestion_api_key="hh_ingst_...", project="...")
         tracer.enrich_session(
             metadata={"user_id": "user-456"},
             user_properties={"plan": "premium"}

@@ -12,7 +12,7 @@ Run:
     python examples/integrations/openinference_bedrock_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     AWS_ACCESS_KEY_ID
     AWS_SECRET_ACCESS_KEY
     AWS_DEFAULT_REGION  (optional, defaults to "us-east-1")
@@ -35,7 +35,7 @@ def main() -> None:
     """Run simple Bedrock Converse calls with HoneyHive tracing."""
     # 1. Initialize HoneyHive tracer
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_bedrock_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

@@ -18,7 +18,7 @@ Run:
     python examples/integrations/openinference_litellm_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     OPENAI_API_KEY       (for openai/ models)
     ANTHROPIC_API_KEY    (for anthropic/ models)
 """
@@ -35,7 +35,7 @@ def main() -> None:
     """Run LiteLLM completions across providers with HoneyHive tracing."""
     # 1. Initialize HoneyHive tracer
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_litellm_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

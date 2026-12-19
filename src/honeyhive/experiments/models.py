@@ -20,6 +20,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from rich.console import Console
 from rich.style import Style
 from rich.table import Table
+from rich.text import Text
+
+from honeyhive.models.models import (
+    EvaluationsAggregation,
+    ExperimentDatapointScore,
+    ExperimentScoreComparison,
+)
 
 
 class ExperimentRunStatus(str, Enum):
@@ -134,6 +141,9 @@ class DatapointResult(BaseModel):
     passed: Optional[bool] = Field(None, description="Whether this datapoint passed")
     metrics: List[DatapointMetric] = Field(
         default_factory=list, description="Metrics for this datapoint"
+    )
+    evaluations: List[ExperimentDatapointScore] = Field(
+        default_factory=list, description="Evaluator score values for this datapoint"
     )
 
     # Required for Pydantic 2.12+ when using extra="allow"
@@ -299,6 +309,10 @@ class ExperimentResultSummary(BaseModel):
     metrics: AggregatedMetrics = Field(
         ..., description="Aggregated metrics from backend"
     )
+    evaluations: Optional[EvaluationsAggregation] = Field(
+        default=None,
+        description="Evaluator score aggregates by field and event name",
+    )
 
     datapoints: List[DatapointResult] = Field(
         default_factory=list,
@@ -312,6 +326,7 @@ class ExperimentResultSummary(BaseModel):
         Displays:
         - Run summary (ID, status, pass/fail counts)
         - Aggregated metrics
+        - Evaluator score aggregates (if available)
         - Per-datapoint details (if available)
 
         Args:
@@ -386,6 +401,24 @@ class ExperimentResultSummary(BaseModel):
             console.print(metrics_table)
             console.print()
 
+        if self.evaluations and self.evaluations.details:
+            scores_table = Table(
+                title="Evaluator Scores", title_style=Style(color="cyan", bold=True)
+            )
+            scores_table.add_column("Field", style="magenta")
+            scores_table.add_column("Event")
+            scores_table.add_column("Type", style="blue")
+            scores_table.add_column("Value", justify="right", style="green")
+            for score in self.evaluations.details:
+                scores_table.add_row(
+                    Text(score.field),
+                    Text(score.event_name),
+                    Text(score.event_type),
+                    f"{score.aggregate:.4f}",
+                )
+            console.print(scores_table)
+            console.print()
+
         # Print per-datapoint summary if available
         if self.datapoints:
             datapoints_table = Table(
@@ -457,6 +490,10 @@ class RunComparisonResult(BaseModel):
 
     metric_deltas: Dict[str, Any] = Field(
         default_factory=dict, description="Metric name to delta information mapping"
+    )
+    evaluations: List[ExperimentScoreComparison] = Field(
+        default_factory=list,
+        description="Evaluator score comparisons by field and event name",
     )
 
     def get_metric_delta(self, metric_name: str) -> Optional[Dict[str, Any]]:

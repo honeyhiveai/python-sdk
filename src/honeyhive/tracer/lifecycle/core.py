@@ -145,7 +145,7 @@ def register_tracer_for_atexit_cleanup(tracer_instance: Any) -> None:
     .. code-block:: python
 
         # Register tracer for automatic cleanup
-        tracer = HoneyHiveTracer.init(api_key="...", project="...")
+        tracer = HoneyHiveTracer.init(ingestion_api_key="hh_ingst_...", project="...")
         register_tracer_for_atexit_cleanup(tracer)
 
         # Tracer will be automatically cleaned up on Python exit

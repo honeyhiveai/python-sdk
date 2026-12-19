@@ -8,7 +8,7 @@ OpenLLMetry's MCP instrumentor package, following HoneyHive's
 
 Requirements:
 - pip install honeyhive[traceloop-mcp]
-- Set environment variables: HH_API_KEY, MCP_SERVER_URL (optional)
+- Set environment variables: HH_INGESTION_API_KEY, MCP_SERVER_URL (optional)
 - Running MCP server (optional for basic demonstration)
 """
 
@@ -36,8 +36,8 @@ def setup_tracing() -> HoneyHiveTracer:
     """Initialize HoneyHive tracer with OpenLLMetry MCP instrumentor."""
 
     # Check required environment variables
-    if not os.getenv("HH_API_KEY"):
-        raise ValueError("HH_API_KEY environment variable is required")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        raise ValueError("HH_INGESTION_API_KEY environment variable is required")
 
     # Initialize OpenLLMetry MCP instrumentor
     mcp_instrumentor = MCPInstrumentor()

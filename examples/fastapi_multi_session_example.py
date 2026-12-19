@@ -16,7 +16,7 @@ Installation:
 
 Usage:
     # Set your API key
-    export HH_API_KEY="your-api-key"
+    export HH_INGESTION_API_KEY="your-api-key"
     
     # Run the server
     uvicorn fastapi_multi_session_example:app --reload
@@ -43,7 +43,7 @@ from honeyhive import HoneyHiveTracer, trace
 # NOT by creating multiple tracer instances.
 
 tracer = HoneyHiveTracer.init(
-    api_key=os.getenv("HH_API_KEY"),
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     source=os.getenv("HH_SOURCE", "development"),
 )
 

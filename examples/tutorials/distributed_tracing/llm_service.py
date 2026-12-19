@@ -16,7 +16,7 @@ from honeyhive.tracer.processing.context import extract_context_from_carrier
 
 # Initialize HoneyHive tracer
 tracer = HoneyHiveTracer.init(
-    api_key=os.getenv("HH_API_KEY"),
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     source="llm-service",
 )
 
@@ -81,7 +81,8 @@ def health():
 if __name__ == "__main__":
     print("🔥 LLM Service starting on port 5002...")
     print(
-        "Environment: HH_API_KEY =", "✓ Set" if os.getenv("HH_API_KEY") else "✗ Missing"
+        "Environment: HH_INGESTION_API_KEY =",
+        "✓ Set" if os.getenv("HH_INGESTION_API_KEY") else "✗ Missing",
     )
     print(
         "Environment: OPENAI_API_KEY =",

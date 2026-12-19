@@ -1,5 +1,10 @@
 """Enhanced CLI for HoneyHive."""
 
+# This module has no console-script entry point, so it runs only as
+# `python -m honeyhive.cli.main`, and its printed examples are not maintained
+# alongside the SDK's docstring examples. Update them before giving the module
+# an entry point.
+
 import json
 import logging
 import sys

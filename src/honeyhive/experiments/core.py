@@ -15,7 +15,7 @@ import uuid
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple, Union
 from uuid import UUID
 
 import httpx
@@ -37,6 +37,12 @@ from honeyhive.models import (
 from honeyhive.tracer import HoneyHiveTracer
 from honeyhive.tracer.instrumentation.decorators import trace
 from honeyhive.tracer.lifecycle.flush import force_flush_tracer
+from honeyhive.utils.evaluation_scores import (
+    ClientScore,
+    EvaluationScores,
+    validate_evaluator_slug,
+    validate_score,
+)
 from honeyhive.utils.git_context import get_git_context
 from honeyhive.utils.logger import get_logger, safe_log
 
@@ -54,6 +60,9 @@ _INSTRUMENTOR_LIFECYCLE_LOCK = threading.Lock()
 # across runs by comparing numbers and booleans only, so a score of any other
 # type cannot be compared between runs.
 ScalarScore = Union[bool, int, float, str]
+
+ClientEvaluator = Callable[..., Union[ClientScore, Awaitable[ClientScore]]]
+ClientEvaluators = Mapping[str, ClientEvaluator]
 
 
 def _is_scalar_metric_value(value: Any) -> bool:
@@ -290,6 +299,7 @@ def run_experiment(
     verbose: bool = False,
     instrumentors: Optional[List[Callable[[], Any]]] = None,
     evaluators: Optional[List[Callable]] = None,
+    client_evaluators: Optional[ClientEvaluators] = None,
 ) -> List[Dict[str, Any]]:
     """
     Run experiment with tracer multi-instance pattern.
@@ -316,7 +326,8 @@ def run_experiment(
         dataset: List of datapoint dictionaries
         datapoint_ids: List of datapoint IDs (parallel to dataset)
         experiment_context: ExperimentContext with run metadata
-        api_key: HoneyHive API key for tracer (or set the HH_API_KEY env var)
+        api_key: Deprecated classic API key. Also read from HH_API_KEY. Use
+            ingestion_api_key instead.
         ingestion_api_key: Ingestion API key the per-datapoint tracers send traces
             with (or set the HH_INGESTION_API_KEY env var); api_key when unset
         max_workers: ThreadPool size (default: 10)
@@ -329,6 +340,8 @@ def run_experiment(
             evaluator runs inline on the user function's outputs inside
             the per-datapoint chain span; their normalized scores attach
             to the chain span via ``enrich_span`` before the span closes.
+        client_evaluators: Callbacks keyed by evaluator slug. Each returns a
+            JSON object included in the datapoint result under ``evaluations``.
 
     Returns:
         List of execution results (one per datapoint)
@@ -352,7 +365,7 @@ def run_experiment(
         ...     dataset=[{"inputs": {}, "ground_truth": {}}],
         ...     datapoint_ids=["dp-1"],
         ...     experiment_context=context,
-        ...     api_key="hh_...",
+        ...     ingestion_api_key="hh_ingst_...",
         ...     max_workers=10,
         ...     instrumentors=[lambda: OpenAIInstrumentor()]
         ... )
@@ -458,6 +471,8 @@ def run_experiment(
             # nested loop in the same thread that's already running one (via
             # asyncio.run below) would raise.
 
+            scores: dict[str, ClientScore] = {}
+
             def function_with_inline_evals(dp: Dict[str, Any]) -> Any:
                 fn_outputs = (
                     function(dp, tracer=tracer)
@@ -473,6 +488,18 @@ def run_experiment(
                         tracer=tracer,
                         max_workers=max_workers,
                         verbose=verbose,
+                    )
+                if client_evaluators:
+                    scores.update(
+                        asyncio.run(
+                            _run_client_evaluators(
+                                client_evaluators,
+                                inputs,
+                                fn_outputs,
+                                ground_truth,
+                                max_workers=max_workers,
+                            )
+                        )
                     )
                 return fn_outputs
 
@@ -490,6 +517,16 @@ def run_experiment(
                         ground_truth=dp.get("ground_truth"),
                         tracer=tracer,
                         verbose=verbose,
+                    )
+                if client_evaluators:
+                    scores.update(
+                        await _run_client_evaluators(
+                            client_evaluators,
+                            inputs,
+                            fn_outputs,
+                            ground_truth,
+                            max_workers=max_workers,
+                        )
                     )
                 return fn_outputs
 
@@ -534,6 +571,7 @@ def run_experiment(
                 "datapoint_id": datapoint_id,
                 "inputs": inputs,
                 "outputs": outputs,
+                **({"evaluations": scores} if scores else {}),
                 "ground_truth": ground_truth,
                 "status": "success",
                 "error": None,
@@ -581,6 +619,7 @@ def run_experiment(
                 )
 
     # Validate inputs
+    _validate_client_evaluators(client_evaluators)
     if len(dataset) != len(datapoint_ids):
         raise ValueError(
             f"Dataset length ({len(dataset)}) does not match datapoint_ids length ({len(datapoint_ids)})"
@@ -875,13 +914,20 @@ def _enrich_session_with_results(
     ground_truth: Any,
     client: Any,
     verbose: bool,
+    evaluations: Optional[EvaluationScores] = None,
 ) -> None:
-    """Enrich a session event with the user-function outputs and ground_truth."""
+    """Write outputs, ground truth and structured scores together after flush."""
     try:
         update_data: Dict[str, Any] = {}
 
+        if evaluations:
+            update_data["evaluations"] = evaluations
+
         if outputs is not None:
-            update_data["outputs"] = outputs
+            # The Events API requires an object even when every evaluator fails.
+            update_data["outputs"] = (
+                outputs if isinstance(outputs, dict) else {"value": outputs}
+            )
 
         if ground_truth is not None:
             update_data["feedback"] = {"ground_truth": ground_truth}
@@ -892,6 +938,7 @@ def _enrich_session_with_results(
                     event_id=session_id,
                     feedback=update_data.get("feedback"),
                     outputs=update_data.get("outputs"),
+                    evaluations=update_data.get("evaluations"),
                 )
             )
 
@@ -966,6 +1013,66 @@ def _run_single_evaluator(
         return EvaluatorMetricResult(eval_name=eval_name)
 
 
+async def _invoke_evaluator(
+    eval_func: Callable[..., object], args: tuple[object, ...]
+) -> object:
+    """Keep sync callbacks off the event loop and await async results."""
+    if asyncio.iscoroutinefunction(eval_func):
+        return await eval_func(*args)
+    return await asyncio.to_thread(eval_func, *args)
+
+
+def _validate_client_evaluators(evaluators: Optional[ClientEvaluators]) -> None:
+    """Reject configuration errors before creating a run or processing datapoints."""
+    if evaluators is None:
+        return
+    if not isinstance(evaluators, Mapping):
+        raise TypeError("client_evaluators must map evaluator slugs to callbacks")
+    for slug, callback in evaluators.items():
+        validate_evaluator_slug(slug)
+        if not callable(callback):
+            raise TypeError(f"Client evaluator {slug!r} must be callable")
+
+
+async def _run_client_evaluators(
+    evaluators: ClientEvaluators,
+    inputs: Dict[str, Any],
+    outputs: Any,
+    ground_truth: Optional[Any],
+    *,
+    max_workers: int,
+) -> dict[str, ClientScore]:
+    """Run independent callbacks concurrently within the per-datapoint worker limit."""
+    args = _eval_call_args(inputs, outputs, ground_truth)
+    limit = asyncio.Semaphore(max_workers)
+    scores: dict[str, ClientScore] = {}
+
+    async def run_one(slug: str, callback: ClientEvaluator) -> None:
+        async with limit:
+            try:
+                result = await _invoke_evaluator(callback, args)
+                # A sync wrapper around an async callback returns an awaitable.
+                if inspect.isawaitable(result):
+                    result = await result
+            except Exception as exc:
+                # Callback exception messages can contain user data.
+                logger.warning(
+                    "Skipping client evaluator %s: callback raised %s",
+                    slug,
+                    type(exc).__name__,
+                )
+                return
+            try:
+                scores[slug] = validate_score(result)
+            except ValueError as exc:
+                logger.warning("Skipping invalid score for %s: %s", slug, exc)
+
+    await asyncio.gather(
+        *(run_one(slug, callback) for slug, callback in evaluators.items())
+    )
+    return scores
+
+
 async def _arun_single_evaluator(
     eval_func: Callable,
     inputs: Dict[str, Any],
@@ -985,10 +1092,7 @@ async def _arun_single_evaluator(
     eval_name = _resolve_eval_name(eval_func)
     args = _eval_call_args(inputs, outputs, ground_truth)
     try:
-        if asyncio.iscoroutinefunction(eval_func):
-            raw = await eval_func(*args)
-        else:
-            raw = await asyncio.to_thread(eval_func, *args)
+        raw = await _invoke_evaluator(eval_func, args)
         return EvaluatorMetricResult.from_raw(eval_name, raw)
     except Exception as e:  # pylint: disable=broad-except
         _log_eval_failure(eval_name, e, verbose)
@@ -1171,12 +1275,22 @@ def _require_evaluate_keys(client: Any, project_id: Optional[str]) -> None:
     sends every request.
 
     Raises:
-        MissingApiKeyError: A key the call needs is not configured. It names
-            every missing key.
+        MissingApiKeyError: A key the call needs is not configured. With
+            ``project_id`` it names every missing key. Without it, and without
+            a classic key, it names ``project_id`` with the data plane key,
+            because that is the path that serves the call, and adds a note
+            naming the ingestion key when none is configured.
     """
     if project_id is None:
         if not client.api_key:
-            raise MissingApiKeyError("project")
+            error = MissingApiKeyError("project")
+            if not client.ingestion_api_key:
+                error.add_note(
+                    "evaluate() with project_id also needs an ingestion API key: "
+                    "provide ingestion_api_key or set the HH_INGESTION_API_KEY "
+                    "environment variable"
+                )
+            raise error
         return
     missing: List[ApiKeyKind] = []
     if not client.data_plane_api_key:
@@ -1200,6 +1314,7 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
     dataset_id: Optional[str] = None,
     dataset_version: Optional[int] = None,
     evaluators: Optional[List[Callable]] = None,
+    client_evaluators: Optional[ClientEvaluators] = None,
     instrumentors: Optional[List[Callable[[], Any]]] = None,
     api_key: Optional[str] = None,
     ingestion_api_key: Optional[str] = None,
@@ -1271,13 +1386,19 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
             between leaves the run on a version newer than the content it
             evaluated. Pass ``dataset_version`` to evaluate exactly one
             version.
-        evaluators: List of evaluator functions (optional)
+        evaluators: Callbacks that write metrics to the traced function span.
+        client_evaluators: Map evaluator slugs to sync or async callbacks taking
+            ``(outputs, inputs[, ground_truth])`` and returning JSON objects.
+            For example, ``{"quality": lambda outputs, inputs: {"score": True}}``.
+            Each score is saved under ``evaluations[slug]`` on the datapoint's
+            session event. Invalid configuration fails before creating the run.
+            Failed callbacks and invalid scores are skipped individually.
         instrumentors: List of instrumentor factory functions. Each factory should
             return a new instrumentor instance when called. This ensures each
             datapoint gets its own tracer and instrumentor instance for proper
             trace routing. Example: [lambda: OpenAIInstrumentor()]
-        api_key: Classic API key (or set the HH_API_KEY env var). Used only
-            without project_id, which is deprecated.
+        api_key: Deprecated classic API key. Also read from HH_API_KEY. Use
+            data_plane_api_key and ingestion_api_key instead.
         ingestion_api_key: Ingestion API key used to send the experiment's traces
             (or set the HH_INGESTION_API_KEY env var). Required with project_id.
             Without project_id it is optional, and api_key sends the traces
@@ -1303,14 +1424,17 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         ExperimentResultSummary with backend-computed aggregates
 
     Raises:
-        ValueError: If neither dataset nor dataset_id provided, or both
+        TypeError: If client_evaluators is not a mapping of slugs to callables.
+        ValueError: If a client evaluator slug is invalid, neither dataset nor dataset_id is provided, or both
             provided, or if dataset_version is given without dataset_id and
             project_id, or if the dataset_version cannot be read: the
             dataset has not reached it, the data plane does not support
             dataset versions, or the key lacks ``project.datapoint.list``
         MissingApiKeyError: If a key the call needs is not configured. With
             project_id, it names each of the data plane and ingestion keys
-            that is missing. Without project_id, it names the classic key.
+            that is missing. Without project_id, it names project_id with
+            the data plane key, and adds a note naming the ingestion key when
+            none is configured.
             Nothing has been sent and the function has not run.
 
     Examples:
@@ -1363,6 +1487,7 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
         ... )
     """
     # Validate inputs
+    _validate_client_evaluators(client_evaluators)
     if dataset is None and dataset_id is None:
         raise ValueError("Must provide either 'dataset' or 'dataset_id'")
     if dataset is not None and dataset_id is not None:
@@ -1600,6 +1725,7 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
             verbose=verbose,
             instrumentors=instrumentors,
             evaluators=evaluators,
+            client_evaluators=client_evaluators,
         )
 
         if verbose:
@@ -1612,6 +1738,7 @@ def evaluate(  # pylint: disable=too-many-locals,too-many-branches
                     session_id=session_id,
                     outputs=result.get("outputs"),
                     ground_truth=result.get("ground_truth"),
+                    evaluations=result.get("evaluations"),
                     client=client,
                     verbose=verbose,
                 )

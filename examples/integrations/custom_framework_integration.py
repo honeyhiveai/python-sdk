@@ -153,7 +153,7 @@ def demonstrate_honeyhive_first_integration():
     # Step 1: Initialize HoneyHive first
     print("1. Initializing HoneyHive tracer...")
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="custom-framework-example",
         test_mode=True,
         verbose=True,
@@ -204,7 +204,7 @@ def demonstrate_framework_first_integration():
     # Step 2: Initialize HoneyHive (will integrate with existing provider)
     print("2. Initializing HoneyHive tracer...")
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="custom-framework-example",
         test_mode=True,
         verbose=True,
@@ -237,7 +237,7 @@ def demonstrate_multi_framework_integration():
     # Initialize HoneyHive first
     print("1. Initializing HoneyHive tracer...")
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="multi-framework-example",
         test_mode=True,
         verbose=False,  # Reduce noise
@@ -300,7 +300,7 @@ def demonstrate_concurrent_operations():
 
     # Initialize HoneyHive
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="concurrent-example",
         test_mode=True,
         verbose=False,
@@ -365,7 +365,7 @@ def demonstrate_error_handling():
     # Initialize HoneyHive with error handling
     try:
         tracer = HoneyHiveTracer.init(
-            api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+            ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
             source="error-handling-example",
             test_mode=True,
             verbose=False,
@@ -417,8 +417,8 @@ def main():
     print()
 
     # Check environment
-    if not os.getenv("HH_API_KEY"):
-        print("⚠️  HH_API_KEY not set - using demo mode")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        print("⚠️  HH_INGESTION_API_KEY not set - using demo mode")
     print()
 
     try:

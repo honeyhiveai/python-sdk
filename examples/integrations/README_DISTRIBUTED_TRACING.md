@@ -23,7 +23,7 @@ pip install honeyhive google-adk openinference-instrumentation-google-adk flask 
 
 2. **Set environment variables:**
 ```bash
-export HH_API_KEY="your-honeyhive-api-key"
+export HH_INGESTION_API_KEY="your-honeyhive-ingestion-api-key"
 export GOOGLE_API_KEY="your-google-api-key"
 ```
 

@@ -1,9 +1,7 @@
 """Canonical re-export hub for generated Pydantic models.
 
-This is the ONLY non-generated module that imports from
-``honeyhive._generated.models``. Everything else (client.py, tests, the public
-``honeyhive.models`` package) imports from here so we have a single seam
-between auto-generated code and the rest of the SDK.
+Import public generated models here so ``honeyhive.models`` and SDK helpers
+share the same types and overrides.
 
 When the canonical spec drifts from what we want to expose publicly, add the
 override here as a subclass or alias of the generated model — never modify
@@ -44,6 +42,7 @@ from honeyhive._generated.models import (
     DeleteExperimentRunResponse,
     DeleteMetricResponse,
     DeployMetricVersionResponse,
+    EvaluationsAggregation,
     Evaluator,
     EvaluatorCodeExecution,
     EvaluatorDefinition,
@@ -54,6 +53,9 @@ from honeyhive._generated.models import (
     EvaluatorSampling,
     EvaluatorTestCriteria,
     Event,
+    ExperimentDatapointScore,
+    ExperimentScoreAggregate,
+    ExperimentScoreComparison,
     GetChartResponse,
     GetChartsResponse,
     GetConfigurationsQuery,
@@ -313,6 +315,10 @@ __all__ = [
     "EvaluatorSampling",
     "EvaluatorTestCriteria",
     "Event",
+    "EvaluationsAggregation",
+    "ExperimentDatapointScore",
+    "ExperimentScoreAggregate",
+    "ExperimentScoreComparison",
     "GetChartResponse",
     "GetChartsResponse",
     "GetConfigurationsQuery",

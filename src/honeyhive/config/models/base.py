@@ -133,7 +133,8 @@ class BaseHoneyHiveConfig(BaseSettings):
     duplication and ensure consistent validation.
 
     Common Fields:
-        - api_key: HoneyHive API key for authentication (from HH_API_KEY)
+        - api_key: Deprecated classic API key (from HH_API_KEY). Use
+          ingestion_api_key instead.
         - ingestion_api_key: Ingestion API key for sending traces and events
           (from HH_INGESTION_API_KEY; optional, api_key is used for those
           requests when unset)
@@ -149,15 +150,16 @@ class BaseHoneyHiveConfig(BaseSettings):
         ...     session_name: Optional[str] = None
         ...     source: str = "dev"
         >>>
-        >>> config = TracerConfig(api_key="hh_...", project="my-project")
-        >>> print(config.api_key)  # Inherited from base
-        hh_...
+        >>> config = TracerConfig(
+        ...     ingestion_api_key="hh_ingst_...", project="my-project"
+        ... )
+        >>> print(config.ingestion_api_key)  # Inherited from base
+        hh_ingst_...
     """
 
     api_key: Optional[str] = Field(
         default_factory=environment_api_key,
-        description="HoneyHive API key for authentication",
-        examples=["hh_1234567890abcdef"],
+        description="Deprecated classic API key. Use ingestion_api_key instead.",
     )
 
     ingestion_api_key: Optional[str] = Field(

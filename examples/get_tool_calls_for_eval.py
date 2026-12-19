@@ -29,7 +29,7 @@ def get_tool_calls_for_evaluation(session_id: str = None, limit: int = 100):
         Dict with 'events' (List[Event]) and 'totalEvents' (int)
     """
     honeyhive = HoneyHive(
-        api_key=os.environ["HH_API_KEY"],
+        data_plane_api_key=os.environ["HH_DATA_PLANE_API_KEY"],
         server_url=os.environ.get("HH_API_URL", "https://api.dp1.us.honeyhive.ai"),
     )
 
@@ -54,7 +54,9 @@ def get_tool_calls_for_evaluation(session_id: str = None, limit: int = 100):
         )
 
     # Get events using the powerful get_events() method
-    result = events_api.get_events(filters=filters, limit=limit)
+    result = events_api.get_events(
+        filters=filters, limit=limit, project_id=os.environ["PROJECT_ID"]
+    )
 
     return result
 
@@ -66,7 +68,7 @@ def get_expensive_model_calls(min_cost: float = 0.01, limit: int = 100):
     This demonstrates using multiple filters with different operators.
     """
     honeyhive = HoneyHive(
-        api_key=os.environ["HH_API_KEY"],
+        data_plane_api_key=os.environ["HH_DATA_PLANE_API_KEY"],
         server_url=os.environ.get("HH_API_URL", "https://api.dp1.us.honeyhive.ai"),
     )
 
@@ -84,7 +86,9 @@ def get_expensive_model_calls(min_cost: float = 0.01, limit: int = 100):
         ),
     ]
 
-    result = events_api.get_events(filters=filters, limit=limit)
+    result = events_api.get_events(
+        filters=filters, limit=limit, project_id=os.environ["PROJECT_ID"]
+    )
 
     return result
 
@@ -102,7 +106,7 @@ def get_events_with_date_range(
         limit: Maximum number of events
     """
     honeyhive = HoneyHive(
-        api_key=os.environ["HH_API_KEY"],
+        data_plane_api_key=os.environ["HH_DATA_PLANE_API_KEY"],
         server_url=os.environ.get("HH_API_URL", "https://api.dp1.us.honeyhive.ai"),
     )
 
@@ -119,7 +123,12 @@ def get_events_with_date_range(
 
     date_range = {"$gte": start_date, "$lte": end_date}
 
-    result = events_api.get_events(filters=filters, date_range=date_range, limit=limit)
+    result = events_api.get_events(
+        filters=filters,
+        date_range=date_range,
+        limit=limit,
+        project_id=os.environ["PROJECT_ID"],
+    )
 
     return result
 

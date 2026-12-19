@@ -15,7 +15,7 @@ Run:
     uv run python examples/integrations/openinference_google_adk_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     GOOGLE_API_KEY
     HH_SOURCE (optional, defaults to "python_sdk_example")
 """
@@ -256,7 +256,7 @@ async def run_workflow_scenario(
 async def main() -> None:
     """Run ADK example scenarios and emit HoneyHive traces."""
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_google_adk_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

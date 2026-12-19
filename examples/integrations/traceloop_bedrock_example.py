@@ -8,7 +8,7 @@ OpenLLMetry's individual instrumentor package, following HoneyHive's
 
 Requirements:
 - pip install honeyhive[traceloop-bedrock]
-- Set environment variables: HH_API_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+- Set environment variables: HH_INGESTION_API_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 """
 
 import json
@@ -30,8 +30,8 @@ def setup_tracing() -> HoneyHiveTracer:
     """Initialize HoneyHive tracer with OpenLLMetry Bedrock instrumentor."""
 
     # Check required environment variables
-    if not os.getenv("HH_API_KEY"):
-        raise ValueError("HH_API_KEY environment variable is required")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        raise ValueError("HH_INGESTION_API_KEY environment variable is required")
 
     if not all([os.getenv("AWS_ACCESS_KEY_ID"), os.getenv("AWS_SECRET_ACCESS_KEY")]):
         raise ValueError(

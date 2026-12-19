@@ -11,10 +11,10 @@ Future implementation for addressing pylint R0913/R0917 issues in:
 The hybrid approach allows both old and new usage patterns:
 
 Old Usage (Backwards Compatible):
-    client = HoneyHive(api_key="...", server_url="...", timeout=30.0)
+    client = HoneyHive(data_plane_api_key="hh_fgdp_...", server_url="...", timeout=30.0)
 
 New Usage (Future):
-    config = APIClientConfig(api_key="...", server_url="...", timeout=30.0)
+    config = APIClientConfig(server_url="...", timeout=30.0)
     client = HoneyHive(config=config)
 """
 
@@ -38,7 +38,7 @@ class APIClientConfig(BaseHoneyHiveConfig):
     HTTPClientConfig for transport-level settings.
 
     Inherited Fields:
-        - api_key: HoneyHive API key for authentication
+        - api_key: Deprecated classic API key (from HH_API_KEY)
         - server_url: Server URL for requests (from HH_API_URL env var)
         - project: Deprecated; accepted for backwards compatibility but ignored
           (project is inferred from the API key by the backend)
@@ -51,14 +51,12 @@ class APIClientConfig(BaseHoneyHiveConfig):
     Example:
         >>> # Simple usage
         >>> config = APIClientConfig(
-        ...     api_key="hh_1234567890abcdef",
         ...     server_url="https://api.dp1.us.honeyhive.ai"
         ... )
 
         >>> # Advanced usage with HTTP config
         >>> http_config = HTTPClientConfig(timeout=60.0, max_connections=50)
         >>> config = APIClientConfig(
-        ...     api_key="hh_1234567890abcdef",
         ...     server_url="https://api.dp1.us.honeyhive.ai",
         ...     http_config=http_config
         ... )
@@ -68,9 +66,9 @@ class APIClientConfig(BaseHoneyHiveConfig):
 
         # Current backwards compatible usage:
         >>> client = HoneyHive(
-        ...     bearer_auth="hh_1234567890abcdef",
+        ...     data_plane_api_key="hh_fgdp_...",
         ...     server_url="https://api.dp1.us.honeyhive.ai",
-        ...     timeout_ms=30000
+        ...     timeout=30.0
         ... )
     """
 

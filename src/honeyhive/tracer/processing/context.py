@@ -90,7 +90,7 @@ def setup_baggage_context(tracer_instance: "HoneyHiveTracer") -> None:
 
     .. code-block:: python
 
-        tracer = HoneyHiveTracer(api_key="key", project="project")
+        tracer = HoneyHiveTracer(ingestion_api_key="hh_ingst_...", project="project")
         setup_baggage_context(tracer)
         # Baggage is now available to all spans created by this tracer
 

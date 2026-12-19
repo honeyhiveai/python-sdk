@@ -67,7 +67,9 @@ def sample_evaluator(outputs, inputs, ground_truth):
 if __name__ == "__main__":
     result = evaluate(
         function=function_to_evaluate,  # Function that will be evaluated
-        api_key=os.getenv("HH_API_KEY"),  # Your HoneyHive API key
+        project_id=os.getenv("PROJECT_ID"),  # Your HoneyHive project ID
+        data_plane_api_key=os.getenv("HH_DATA_PLANE_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         name="Sample Experiment",  # Name for this experiment run
         dataset=dataset,
         evaluators=[

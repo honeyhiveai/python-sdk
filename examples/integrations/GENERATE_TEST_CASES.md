@@ -6,7 +6,7 @@ This guide explains how to generate test cases for the 3 missing providers: **Go
 
 1. **Environment Setup**: Ensure you have a `.env` file in the repo root with:
    ```bash
-   HH_API_KEY=your_honeyhive_api_key
+   HH_INGESTION_API_KEY=your_honeyhive_ingestion_api_key
    OPENAI_API_KEY=your_openai_key
    GOOGLE_API_KEY=your_google_key
    ```

@@ -6,7 +6,7 @@ following the established simple integration format used by other providers.
 
 Prerequisites:
 - Install MCP support: pip install honeyhive[openinference-mcp]
-- Set HH_API_KEY environment variable
+- Set HH_INGESTION_API_KEY environment variable
 - Optional: Set up actual MCP server for real testing
 
 Usage:
@@ -43,9 +43,10 @@ def main():
 
     # Initialize HoneyHive tracer FIRST
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY", "demo-api-key"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         source="example-script",
-        test_mode=os.getenv("HH_API_KEY") is None,  # Use test mode if no real API key
+        # Use test mode if no real API key
+        test_mode=os.getenv("HH_INGESTION_API_KEY") is None,
     )
     print("✅ HoneyHive tracer initialized")
 
@@ -118,9 +119,9 @@ def main():
 
         print("\n✅ Simple MCP integration example complete!")
 
-        if os.getenv("HH_API_KEY") is None:
+        if os.getenv("HH_INGESTION_API_KEY") is None:
             print("\n💡 To see traces in HoneyHive dashboard:")
-            print("   export HH_API_KEY='your-api-key'")
+            print("   export HH_INGESTION_API_KEY='your-api-key'")
             print("   python examples/openinference_mcp_example.py")
 
         return 0

@@ -1,5 +1,29 @@
 # Python SDK Changelog
 
+## [1.12.0] - 2026-12-19
+
+### Added
+
+- **Client-side evaluator scores in `evaluate()`**
+  - `evaluate()` accepts an optional `client_evaluators` mapping of evaluator slugs to sync or async callbacks. Each callback takes `(outputs, inputs[, ground_truth])` and returns a JSON object, which is saved under `evaluations[slug]` on the datapoint's session event. If a callback fails or returns an invalid score, only that score is skipped. An invalid slug or a callback that is not callable raises `ValueError` or `TypeError` before the run is created.
+- **Structured scores in `enrich_span()`**
+  - `enrich_span()` accepts an optional `evaluations` argument, for example `{"quality": {"score": 0.9}}`. It records evaluator scores on the active span, or on an event updated directly by ID.
+- **Evaluator scores in experiment results**
+  - `ExperimentResultSummary` has a new optional `evaluations` field with `aggregation_function` and per-field `details`. When scores are present, `print_table()` shows them in a separate "Evaluator Scores" table. `DatapointResult.evaluations` lists each datapoint's scores, and `RunComparisonResult.evaluations` compares scores between two runs. Metrics, thresholds and pass/fail are unchanged.
+  - The new `EvaluationsAggregation`, `ExperimentScoreAggregate`, `ExperimentDatapointScore` and `ExperimentScoreComparison` models are available in `honeyhive.models`. `EventMetricData` has a new optional `evaluations` field.
+
+### Fixed
+
+- **Structured span attributes are preserved on export**
+  - The OTLP JSON exporter now sends dict and bytes attribute values as structured OTLP values instead of strings, and encodes `None` as an empty value.
+- **Clearer missing-key errors**
+  - Without a classic API key, `events.get_by_session_id()` and the configuration write methods now raise `MissingApiKeyError` before sending anything. The error says the method needs a classic API key and names the replacement when there is one. When a call is made without `project_id` and no classic key is set, the error now asks for `project_id` and a data plane API key.
+
+### Deprecated
+
+- **Configuration writes**
+  - `client.configurations.create()`, `update()`, `delete()`, their `_async` variants, and the `create_configuration()`, `update_configuration()` and `delete_configuration()` aliases now emit a `DeprecationWarning`. They still work with a classic API key, but they will be removed in v2.0, because a data plane API key cannot write configurations.
+
 ## [1.11.0] - 2026-12-03
 
 ### Added

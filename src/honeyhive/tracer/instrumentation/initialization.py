@@ -146,7 +146,7 @@ def initialize_tracer_instance(tracer_instance: "HoneyHiveTracerBase") -> None:
 
     .. code-block:: python
 
-        tracer = HoneyHiveTracer(api_key="key", project="project")
+        tracer = HoneyHiveTracer(ingestion_api_key="hh_ingst_...", project="project")
         initialize_tracer_instance(tracer)
         # Tracer is now fully initialized and ready to use
 
@@ -1228,8 +1228,7 @@ def _validate_configuration_gracefully(tracer_instance: Any) -> None:
             tracer_instance,
             "warning",
             "API key missing. Tracer will operate in no-op mode. Set the "
-            "HH_INGESTION_API_KEY or HH_API_KEY environment variable for full "
-            "functionality.",
+            "HH_INGESTION_API_KEY environment variable for full functionality.",
             honeyhive_data={"operation": "api_key_validation"},
         )
         # Set degraded mode - spans will be created but not exported

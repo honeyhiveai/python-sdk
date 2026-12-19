@@ -28,3 +28,7 @@ class EventMetricData(BaseModel):
     metadata: EventMetricDataMetadata = Field(validation_alias="metadata")
 
     metrics: Dict[str, Any] = Field(validation_alias="metrics")
+
+    evaluations: Optional[Dict[str, Any]] = Field(
+        validation_alias="evaluations", default=None
+    )

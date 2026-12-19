@@ -11,7 +11,7 @@ Key Patterns:
 3. Tracer propagation to evaluation tasks
 4. Enrichment metadata and metrics in evaluate context
 
-This example requires a valid HoneyHive API key and dataset.
+This example requires a HoneyHive ingestion API key and dataset.
 """
 
 import os
@@ -20,10 +20,6 @@ from typing import Any, Dict
 
 from honeyhive import HoneyHiveTracer, trace
 from honeyhive.sdk.evals import evaluate
-
-# Set environment variables for configuration
-# In production, load from .env or secure config
-os.environ.setdefault("HH_API_KEY", "your-api-key-here")
 
 
 def main():
@@ -42,7 +38,7 @@ def main():
     print("-" * 20)
 
     tracer = HoneyHiveTracer.init(
-        api_key=os.environ["HH_API_KEY"],
+        ingestion_api_key=os.environ["HH_INGESTION_API_KEY"],
         source="evaluate-enrichment-example",
         verbose=True,
     )

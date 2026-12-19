@@ -12,7 +12,7 @@ the intended usage pattern.
 
 Requirements:
 - pip install honeyhive[traceloop-google-ai]
-- Set environment variables: HH_API_KEY, GOOGLE_API_KEY (or GEMINI_API_KEY)
+- Set environment variables: HH_INGESTION_API_KEY, GOOGLE_API_KEY (or GEMINI_API_KEY)
 """
 
 import os
@@ -33,8 +33,8 @@ def setup_tracing() -> HoneyHiveTracer:
     """Initialize HoneyHive tracer with OpenLLMetry Google AI instrumentor."""
 
     # Check required environment variables
-    if not os.getenv("HH_API_KEY"):
-        raise ValueError("HH_API_KEY environment variable is required")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        raise ValueError("HH_INGESTION_API_KEY environment variable is required")
 
     google_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not google_key:

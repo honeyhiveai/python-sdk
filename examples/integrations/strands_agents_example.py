@@ -19,7 +19,7 @@ Run:
     uv run python examples/integrations/strands_agents_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     ANTHROPIC_API_KEY
     HH_SOURCE (optional, defaults to "python_sdk_example")
     OTEL_SEMCONV_STABILITY_OPT_IN (optional, set to "gen_ai_latest_experimental"
@@ -198,7 +198,7 @@ async def run_swarm_scenario() -> None:
 
 def main() -> None:
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="strands_agents_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

@@ -8,7 +8,7 @@ OpenLLMetry's individual instrumentor package, following HoneyHive's
 
 Requirements:
 - pip install honeyhive[traceloop-openai]
-- Set environment variables: HH_API_KEY, OPENAI_API_KEY
+- Set environment variables: HH_INGESTION_API_KEY, OPENAI_API_KEY
 """
 
 from __future__ import annotations
@@ -31,14 +31,14 @@ def setup_tracing() -> tuple[HoneyHiveTracer, OpenAIInstrumentor]:
     """Initialize HoneyHive tracer with OpenLLMetry OpenAI instrumentor."""
 
     # Check required environment variables
-    if not os.getenv("HH_API_KEY"):
-        raise ValueError("HH_API_KEY environment variable is required")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        raise ValueError("HH_INGESTION_API_KEY environment variable is required")
     if not os.getenv("OPENAI_API_KEY"):
         raise ValueError("OPENAI_API_KEY environment variable is required")
 
     # Step 1: HoneyHive tracer first (BYOI), then attach the OpenAI instrumentor
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="traceloop_openai_example",
         source=os.path.basename(__file__),
     )

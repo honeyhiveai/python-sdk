@@ -116,7 +116,7 @@ def troubleshoot_initialization_order():
     trace._TRACER_PROVIDER = None  # Reset
 
     try:
-        tracer = HoneyHiveTracer.init(api_key="test-key", test_mode=True, verbose=False)
+        tracer = HoneyHiveTracer.init(test_mode=True, verbose=False)
 
         framework = ProblematicFramework("none")
         result = framework.do_work("honeyhive_first")
@@ -133,7 +133,7 @@ def troubleshoot_initialization_order():
     try:
         framework = ProblematicFramework("early_provider_setup")
 
-        tracer = HoneyHiveTracer.init(api_key="test-key", test_mode=True, verbose=False)
+        tracer = HoneyHiveTracer.init(test_mode=True, verbose=False)
 
         result = framework.do_work("framework_first")
         print(f"   ✅ Success: {result['status']}")
@@ -148,7 +148,7 @@ def troubleshoot_initialization_order():
     try:
         framework = ProblematicFramework("no_provider_access")
 
-        tracer = HoneyHiveTracer.init(api_key="test-key", test_mode=True, verbose=False)
+        tracer = HoneyHiveTracer.init(test_mode=True, verbose=False)
 
         result = framework.do_work("problematic")
         print(f"   ✅ Success despite problems: {result['status']}")
@@ -169,11 +169,11 @@ def troubleshoot_missing_spans():
     trace._TRACER_PROVIDER = None
 
     print("1. Checking API key configuration...")
-    api_key = os.getenv("HH_API_KEY")
-    if api_key:
-        print(f"   ✅ HH_API_KEY is set (length: {len(api_key)})")
+    ingestion_api_key = os.getenv("HH_INGESTION_API_KEY")
+    if ingestion_api_key:
+        print(f"   ✅ HH_INGESTION_API_KEY is set (length: {len(ingestion_api_key)})")
     else:
-        print("   ❌ HH_API_KEY is not set")
+        print("   ❌ HH_INGESTION_API_KEY is not set")
 
     print("2. Checking OTLP configuration...")
     otlp_enabled = os.getenv("HH_OTLP_ENABLED", "true")
@@ -182,7 +182,7 @@ def troubleshoot_missing_spans():
     print("3. Testing span creation and export...")
     try:
         tracer = HoneyHiveTracer.init(
-            api_key=api_key or "test-key",
+            ingestion_api_key=ingestion_api_key,
             test_mode=True,  # Use test mode to avoid API calls
             verbose=True,  # Enable verbose logging
         )
@@ -245,7 +245,6 @@ def troubleshoot_performance_issues():
 
     # With HoneyHive
     tracer = HoneyHiveTracer.init(
-        api_key="perf-test-key",
         test_mode=True,
         verbose=False,
     )
@@ -307,7 +306,7 @@ def troubleshoot_integration_errors():
         incompatible = IncompatibleProvider()
 
         # HoneyHive should handle this gracefully
-        tracer = HoneyHiveTracer.init(api_key="test-key", test_mode=True, verbose=False)
+        tracer = HoneyHiveTracer.init(test_mode=True, verbose=False)
 
         print("   ✅ HoneyHive handled incompatible provider gracefully")
 
@@ -323,7 +322,7 @@ def troubleshoot_integration_errors():
     # Test missing API key
     try:
         tracer = HoneyHiveTracer.init(
-            api_key=None,
+            ingestion_api_key=None,
             test_mode=False,  # This should cause an error
         )
         print("   ⚠️  No error with missing API key (unexpected)")
@@ -333,7 +332,7 @@ def troubleshoot_integration_errors():
 
     print("3. Testing framework errors...")
 
-    tracer = HoneyHiveTracer.init(api_key="test-key", test_mode=True, verbose=False)
+    tracer = HoneyHiveTracer.init(test_mode=True, verbose=False)
 
     framework = ProblematicFramework("none")
 
@@ -362,7 +361,7 @@ def troubleshoot_context_propagation():
 
     print("1. Testing basic context propagation...")
 
-    tracer = HoneyHiveTracer.init(api_key="test-key", test_mode=True, verbose=False)
+    tracer = HoneyHiveTracer.init(test_mode=True, verbose=False)
 
     framework = ProblematicFramework("none")
     otel_tracer = trace.get_tracer("context-test")
@@ -437,10 +436,10 @@ def generate_troubleshooting_report():
     }
 
     # Environment variables
-    env_vars = ["HH_API_KEY", "HH_SOURCE", "HH_OTLP_ENABLED"]
+    env_vars = ["HH_INGESTION_API_KEY", "HH_SOURCE", "HH_OTLP_ENABLED"]
     for var in env_vars:
         value = os.getenv(var)
-        if var == "HH_API_KEY" and value:
+        if var == "HH_INGESTION_API_KEY" and value:
             # Mask API key for security
             report["environment"][var] = f"***{value[-4:]}" if len(value) > 4 else "***"
         else:
@@ -449,7 +448,6 @@ def generate_troubleshooting_report():
     # HoneyHive configuration
     try:
         tracer = HoneyHiveTracer.init(
-            api_key="report-test-key",
             test_mode=True,
             verbose=False,
         )
@@ -487,8 +485,10 @@ def generate_troubleshooting_report():
         report["recommendations"].append("Check OpenTelemetry configuration")
 
     # Generate recommendations
-    if not report["environment"]["HH_API_KEY"]:
-        report["recommendations"].append("Set HH_API_KEY environment variable")
+    if not report["environment"]["HH_INGESTION_API_KEY"]:
+        report["recommendations"].append(
+            "Set HH_INGESTION_API_KEY environment variable"
+        )
 
     if report["environment"]["HH_OTLP_ENABLED"] == "false":
         report["recommendations"].append(
@@ -541,7 +541,7 @@ def main():
         print("\n🎉 All troubleshooting examples completed!")
         print("\n💡 Tips for successful integration:")
         print("   1. Initialize HoneyHive early in your application")
-        print("   2. Set required environment variables (HH_API_KEY)")
+        print("   2. Set required environment variables (HH_INGESTION_API_KEY)")
         print("   3. Use test_mode=True during development")
         print("   4. Enable verbose=True for debugging")
         print("   5. Check the HoneyHive dashboard for traces")

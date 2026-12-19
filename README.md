@@ -84,7 +84,7 @@ from honeyhive import HoneyHiveTracer, trace
 
 # Initialize tracer
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
     source="production"
 )
 
@@ -105,7 +105,7 @@ with tracer.start_span("custom-operation"):
 
 # With HTTP tracing enabled (new simplified API)
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
     source="production",
     disable_http_tracing=False  # project derived from API key
 )
@@ -120,13 +120,13 @@ from honeyhive import HoneyHiveTracer
 
 # Standard initialization
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
     source="production"  # project derived from API key
 )
 
 # With custom server URL for self-hosted deployments
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
     source="production",
     server_url="https://custom-server.com"  # project derived from API key
 )
@@ -139,7 +139,7 @@ from openinference.instrumentation.openai import OpenAIInstrumentor
 
 # All features are available in the init method
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
     source="production",
     test_mode=True,  # Test mode support
     instrumentors=[OpenAIInstrumentor()],  # Auto-integration
@@ -157,7 +157,7 @@ from openinference.instrumentation.openai import OpenAIInstrumentor
 
 # Initialize tracer with OpenInference instrumentor (recommended pattern)
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
     source="production",
     instrumentors=[OpenAIInstrumentor()]  # Auto-integration
 )
@@ -179,7 +179,7 @@ from honeyhive import HoneyHiveTracer
 
 # Initialize tracer
 tracer = HoneyHiveTracer.init(
-    api_key="your-api-key",
+    ingestion_api_key="your-ingestion-api-key",
 )
 
 # Use instance methods for enrichment (PRIMARY - Recommended)
@@ -285,7 +285,7 @@ The `HoneyHive` API client selects a credential per operation:
 | --- | --- | --- | --- |
 | Data plane fine-grained (`hh_fgdp_`) | `HH_DATA_PLANE_API_KEY` | `data_plane_api_key` | Operations on a project-scoped route (`/v1/projects/{project_id}/...`). On a method with legacy and scoped routes, passing `project_id` selects the scoped route |
 | Ingestion (`hh_ingst_`) | `HH_INGESTION_API_KEY` | `ingestion_api_key` | Creating sessions and writing events |
-| Classic project (`hh_`, or `hh_ro_` for reads) | `HH_API_KEY` | `api_key` | Other operations, and ingestion when no ingestion key is set |
+| Classic (deprecated) | `HH_API_KEY` | `api_key` | Deprecated classic API key. Use the data plane and ingestion keys instead. |
 
 See [API Keys](https://docs.honeyhive.ai/v2/workspace/api-keys) to create the credentials your workload needs. A tracing-only process can use an ingestion key alone. Data plane fine-grained keys cannot send telemetry.
 
@@ -329,7 +329,7 @@ The namespace provides `create`, `list`, `get`, `replace`, `archive`, `list_vers
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `HH_API_KEY` | Classic API key for operations that still require it; also used for ingestion when `HH_INGESTION_API_KEY` is unset | Required for classic-key operations |
+| `HH_API_KEY` | Deprecated classic API key. Use the data plane and ingestion keys instead. | None |
 | `HH_INGESTION_API_KEY` | Ingestion API key (`hh_ingst_...`) used to send traces and events; `HH_API_KEY` is used when unset | Optional, except that `evaluate()` with `project_id` requires it |
 | `HH_DATA_PLANE_API_KEY` | Fine-grained data plane API key (`hh_fgdp_...`) for operations on a project-scoped route | Required when `project_id` selects a method's scoped route |
 | `HH_API_URL` | API base URL | `https://api.dp1.us.honeyhive.ai` |

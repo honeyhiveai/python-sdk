@@ -10,7 +10,7 @@ Note: Azure OpenAI uses the same OpenAI instrumentor since it uses the same SDK.
 
 Requirements:
 - pip install honeyhive[traceloop-azure-openai]
-- Set environment variables: HH_API_KEY, AZURE_OPENAI_API_KEY, AZURE_OPENAI_ENDPOINT
+- Set environment variables: HH_INGESTION_API_KEY, AZURE_OPENAI_API_KEY, AZURE_OPENAI_ENDPOINT
 """
 
 import os
@@ -31,8 +31,8 @@ def setup_tracing() -> HoneyHiveTracer:
     """Initialize HoneyHive tracer with OpenLLMetry OpenAI instrumentor."""
 
     # Check required environment variables
-    if not os.getenv("HH_API_KEY"):
-        raise ValueError("HH_API_KEY environment variable is required")
+    if not os.getenv("HH_INGESTION_API_KEY"):
+        raise ValueError("HH_INGESTION_API_KEY environment variable is required")
 
     if not all([os.getenv("AZURE_OPENAI_API_KEY"), os.getenv("AZURE_OPENAI_ENDPOINT")]):
         raise ValueError(

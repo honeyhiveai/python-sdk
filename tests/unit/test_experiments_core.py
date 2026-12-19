@@ -17,7 +17,7 @@ TestRunEvaluatorsForDatapoint, TestApplyInlineEvaluators).
 
 import threading
 import warnings
-from typing import Any, Collection, Dict, Tuple
+from typing import Any, Collection, Dict, Optional, Tuple
 from unittest.mock import ANY, Mock, call, patch
 
 import httpx
@@ -55,7 +55,7 @@ DATA_PLANE_KEY = "hh_fgdp_" + "A" * 24 + "_" + "b" * 64
 
 # The environment variable each kind of missing key is reported by.
 MISSING_KEY_VARIABLES = {
-    "project": "HH_API_KEY",
+    "project": "HH_DATA_PLANE_API_KEY",
     "ingestion": "HH_INGESTION_API_KEY",
     "data_plane": "HH_DATA_PLANE_API_KEY",
 }
@@ -511,18 +511,18 @@ class TestEvaluate:
             )
 
     @pytest.mark.parametrize(
-        "keys, missing, noted",
+        "keys, missing, note",
         [
             pytest.param(
                 {"project_id": PROJECT_ID, "ingestion_api_key": INGESTION_KEY},
                 ("data_plane",),
-                False,
+                None,
                 id="project_id-without-a-data-plane-key",
             ),
             pytest.param(
                 {"project_id": PROJECT_ID, "data_plane_api_key": DATA_PLANE_KEY},
                 ("ingestion",),
-                False,
+                None,
                 id="project_id-without-an-ingestion-key",
             ),
             pytest.param(
@@ -532,20 +532,26 @@ class TestEvaluate:
                     "api_key": PROJECT_KEY,
                 },
                 ("ingestion",),
-                True,
+                "does not send traces with the classic API key",
                 id="project_id-with-a-project-key-in-place-of-the-ingestion-key",
             ),
             pytest.param(
                 {"project_id": PROJECT_ID},
                 ("data_plane", "ingestion"),
-                False,
+                None,
                 id="project_id-with-neither-key",
             ),
             pytest.param(
                 {"ingestion_api_key": INGESTION_KEY},
                 ("project",),
-                False,
+                None,
                 id="no-project_id-and-no-project-key",
+            ),
+            pytest.param(
+                {},
+                ("project",),
+                "evaluate() with project_id also needs an ingestion API key",
+                id="no-project_id-and-no-key",
             ),
         ],
     )
@@ -557,13 +563,16 @@ class TestEvaluate:
         mock_run_experiment: Mock,
         keys: Dict[str, str],
         missing: Tuple[str, ...],
-        noted: bool,
+        note: Optional[str],
     ) -> None:
         """Each key evaluate() needs is checked before it prepares or sends.
 
         With project_id the data plane and ingestion keys work as a pair, and
         one error names every key of the pair that is missing. The project key
         stands in for neither, and the error says so when one is configured.
+        Without project_id or a project key, the error names the project_id
+        path, and a note names the ingestion key that path also needs when none
+        is configured.
         """
         function = Mock(return_value={"output": "test"})
 
@@ -578,9 +587,11 @@ class TestEvaluate:
         for kind in missing:
             assert MISSING_KEY_VARIABLES[kind] in message
         notes = getattr(exc_info.value, "__notes__", [])
-        assert bool(notes) is noted
-        if noted:
-            assert "does not send traces with the classic API key" in notes[0]
+        if note is None:
+            assert not notes
+        else:
+            (only_note,) = notes
+            assert note in only_note
         mock_prepare_external.assert_not_called()
         mock_run_experiment.assert_not_called()
         function.assert_not_called()

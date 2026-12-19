@@ -131,7 +131,9 @@ class TracerOperationsMixin(TracerOperationsInterface):
             Context manager yielding an OpenTelemetry Span object
 
         Example:
-            >>> tracer = HoneyHiveTracer(api_key="...", project="...")
+            >>> tracer = HoneyHiveTracer(
+            ...     ingestion_api_key="hh_ingst_...", project="..."
+            ... )
             >>>
             >>> # Direct span creation
             >>> with tracer.trace("my_operation", event_type="tool") as span:

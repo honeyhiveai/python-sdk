@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from .EventComparisonDetail import EventComparisonDetail
 from .ExperimentRunObject import ExperimentRunObject
+from .ExperimentScoreComparison import ExperimentScoreComparison
 from .MetricComparison import MetricComparison
 
 __all__ = ["GetExperimentRunCompareResponse"]
@@ -23,6 +24,10 @@ class GetExperimentRunCompareResponse(BaseModel):
     }
 
     metrics: List[MetricComparison] = Field(validation_alias="metrics")
+
+    evaluations: Optional[List[Optional[ExperimentScoreComparison]]] = Field(
+        validation_alias="evaluations", default=None
+    )
 
     commonDatapoints: List[str] = Field(validation_alias="commonDatapoints")
 

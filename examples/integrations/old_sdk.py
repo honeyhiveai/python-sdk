@@ -11,7 +11,7 @@ app = Flask(__name__)
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 # Place the code below at the beginning of your application to initialize the tracer
 HoneyHiveTracer.init(
-    api_key=os.getenv("HH_API_KEY"),
+    ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
     source="dev",  # Optional
     session_name="Test Session",  # Optional
     server_url="https://api.staging.honeyhive.ai",

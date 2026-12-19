@@ -14,13 +14,19 @@ while adding new functionality. All main branch usage patterns are supported.
 # for parameter normalization and enrichment logic
 
 # Standard library imports
+import json
 from contextlib import _GeneratorContextManager, contextmanager
-from typing import Any, Dict, Iterator, Optional, Union
+from typing import Any, Dict, Iterator, Mapping, Optional, Union
 
 # Third-party imports
 from opentelemetry import context, trace
 
 from ...models import UpdateEventRequest
+from ...utils.evaluation_scores import (
+    EvaluationScores,
+    validate_evaluator_slug,
+    validate_score,
+)
 from ...utils.logger import safe_log
 from ..registry import discover_tracer
 
@@ -44,6 +50,28 @@ class NoOpSpan:
 # Using simple caller parameter approach instead
 
 
+def _valid_evaluations(
+    evaluations: Optional[EvaluationScores], tracer_instance: Optional[Any]
+) -> Optional[EvaluationScores]:
+    """Distinguish omitted scores from rejected scores without losing other fields."""
+    if evaluations is None:
+        return None
+    if not isinstance(evaluations, Mapping):
+        safe_log(tracer_instance, "warning", "Skipping evaluations: expected a mapping")
+        return {}
+
+    scores = {}
+    for slug, score in evaluations.items():
+        try:
+            validate_evaluator_slug(slug)
+            scores[slug] = validate_score(score)
+        except ValueError as exc:
+            safe_log(
+                tracer_instance, "warning", "Skipping evaluation %r: %s", slug, exc
+            )
+    return scores
+
+
 def _enrich_existing_event_via_api(
     event_id: str,
     metadata: Optional[Dict[str, Any]] = None,
@@ -56,6 +84,8 @@ def _enrich_existing_event_via_api(
     error: Optional[str] = None,
     attributes: Optional[Dict[str, Any]] = None,
     tracer_instance: Optional[Any] = None,
+    *,
+    evaluations: Optional[EvaluationScores] = None,
     **kwargs: Any,
 ) -> Dict[str, Any]:
     """Enrich an existing event by event_id via PUT /events API.
@@ -130,6 +160,8 @@ def _enrich_existing_event_via_api(
             update_data["metadata"] = metadata
         if metrics:
             update_data["metrics"] = metrics
+        if evaluations:
+            update_data["evaluations"] = evaluations
         if feedback:
             update_data["feedback"] = feedback
         if inputs:
@@ -155,6 +187,9 @@ def _enrich_existing_event_via_api(
             else:
                 update_data["metadata"] = extra_metadata
 
+        if evaluations == {} and len(update_data) == 1:
+            return {"success": False, "error": "No valid scores", "event_id": event_id}
+
         # Call the Events API to update the event
         if hasattr(client, "events") and hasattr(client.events, "update"):
             client.events.update(
@@ -163,6 +198,7 @@ def _enrich_existing_event_via_api(
                     metadata=update_data.get("metadata"),
                     feedback=update_data.get("feedback"),
                     metrics=update_data.get("metrics"),
+                    evaluations=update_data.get("evaluations"),
                     outputs=update_data.get("outputs"),
                     config=update_data.get("config"),
                     user_properties=update_data.get("user_properties"),
@@ -224,6 +260,8 @@ def enrich_span_core(  # pylint: disable=too-many-locals,too-many-statements
     update_event_id: Optional[str] = None,
     tracer_instance: Optional[Any] = None,
     verbose: bool = False,
+    *,
+    evaluations: Optional[EvaluationScores] = None,
     **kwargs: Any,
 ) -> Dict[str, Any]:
     """Core enrichment logic with namespace support and backwards compatibility.
@@ -252,6 +290,7 @@ def enrich_span_core(  # pylint: disable=too-many-locals,too-many-statements
     :type attributes: Optional[Dict[str, Any]]
     :param metadata: Metadata namespace (honeyhive_metadata.*)
     :type metadata: Optional[Dict[str, Any]]
+    :param evaluations: JSON score objects keyed by evaluator slug.
     :param metrics: Metrics namespace (honeyhive_metrics.*)
     :type metrics: Optional[Dict[str, Any]]
     :param feedback: Feedback namespace (honeyhive_feedback.*)
@@ -309,6 +348,8 @@ def enrich_span_core(  # pylint: disable=too-many-locals,too-many-statements
     propagation to access the current span automatically.
     """
     try:
+        scores = _valid_evaluations(evaluations, tracer_instance)
+
         # If event_id is provided, update an existing event via PUT /events API
         # This allows users to enrich a specific existing event by ID
         if event_id:
@@ -316,6 +357,7 @@ def enrich_span_core(  # pylint: disable=too-many-locals,too-many-statements
                 event_id=event_id,
                 metadata=metadata,
                 metrics=metrics,
+                evaluations=scores,
                 feedback=feedback,
                 inputs=inputs,
                 outputs=outputs,
@@ -349,6 +391,14 @@ def enrich_span_core(  # pylint: disable=too-many-locals,too-many-statements
         if metrics:
             _set_span_attributes(current_span, "honeyhive_metrics", metrics)
             attribute_count += len(metrics)
+
+        # One JSON string per slug preserves nested arrays and nulls across OTLP.
+        for slug, score in (scores or {}).items():
+            current_span.set_attribute(
+                f"honeyhive_evaluations.{slug}",
+                json.dumps(score, allow_nan=False, separators=(",", ":")),
+            )
+            attribute_count += 1
 
         if feedback:
             _set_span_attributes(current_span, "honeyhive_feedback", feedback)
@@ -530,7 +580,7 @@ class UnifiedEnrichSpan:
     **Recommended Pattern (v1.0+):**
     Use the tracer instance method for explicit tracer reference::
 
-        tracer = HoneyHiveTracer.init(api_key="...", project="...")
+        tracer = HoneyHiveTracer.init(ingestion_api_key="hh_ingst_...", project="...")
         tracer.enrich_span(metadata={'key': 'value'}, metrics={'time_ms': 100})
 
     This class provides a single entry point for span enrichment that automatically
@@ -582,6 +632,8 @@ class UnifiedEnrichSpan:
         error: Optional[str] = None,
         event_id: Optional[str] = None,
         tracer: Optional[Any] = None,
+        *,
+        evaluations: Optional[EvaluationScores] = None,
         **kwargs: Any,
     ) -> "UnifiedEnrichSpan":
         """Called when enrich_span() is invoked.
@@ -599,6 +651,7 @@ class UnifiedEnrichSpan:
         :type metadata: Optional[Dict[str, Any]]
         :param metrics: Metrics namespace
         :type metrics: Optional[Dict[str, Any]]
+        :param evaluations: JSON score objects keyed by evaluator slug.
         :param feedback: Feedback namespace
         :type feedback: Optional[Dict[str, Any]]
         :param inputs: Inputs namespace
@@ -632,6 +685,8 @@ class UnifiedEnrichSpan:
         self._error = error
         self._event_id = event_id
         self._tracer = tracer
+        if evaluations is not None:
+            kwargs["evaluations"] = evaluations
         self._kwargs = kwargs
         self._context_manager = None
         self._direct_result = None

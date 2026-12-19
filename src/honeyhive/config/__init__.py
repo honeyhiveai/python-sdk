@@ -14,17 +14,21 @@ that is thread-safe and process-safe.
 ### Per-Instance Configuration (Recommended)
 
     >>> from honeyhive.config import TracerConfig, SessionConfig
-    >>> config = TracerConfig(api_key="...", project="...", verbose=True)
+    >>> config = TracerConfig(
+    ...     ingestion_api_key="hh_ingst_...", project="...", verbose=True
+    ... )
     >>> tracer = HoneyHiveTracer(config=config)
 
 ### Individual Parameters (Backwards Compatible)
 
-    >>> tracer = HoneyHiveTracer(api_key="...", project="...", verbose=True)
+    >>> tracer = HoneyHiveTracer(
+    ...     ingestion_api_key="hh_ingst_...", project="...", verbose=True
+    ... )
 
 ### Multiple Independent Tracers
 
-    >>> config1 = TracerConfig(api_key="key1", project="project1")
-    >>> config2 = TracerConfig(api_key="key2", project="project2")
+    >>> config1 = TracerConfig(ingestion_api_key="hh_ingst_...", project="project1")
+    >>> config2 = TracerConfig(ingestion_api_key="hh_ingst_...", project="project2")
     >>> tracer1 = HoneyHiveTracer(config=config1)  # Independent instance
     >>> tracer2 = HoneyHiveTracer(config=config2)  # Independent instance
 

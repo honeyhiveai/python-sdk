@@ -201,11 +201,15 @@ class HoneyHiveTracerBase:  # pylint: disable=too-many-instance-attributes
         backward-compatible parameters, allowing flexible initialization patterns.
 
         New Pydantic Config Approach (Recommended):
-            config = TracerConfig(api_key="...", project="...", verbose=True)
+            config = TracerConfig(
+                ingestion_api_key="hh_ingst_...", project="...", verbose=True
+            )
             tracer = HoneyHiveTracer(config=config)
 
         Backwards Compatible Approach (Still Supported):
-            tracer = HoneyHiveTracer(api_key="...", project="...", verbose=True)
+            tracer = HoneyHiveTracer(
+                ingestion_api_key="hh_ingst_...", project="...", verbose=True
+            )
 
         :param config: Pydantic tracer configuration object (recommended)
         :type config: Optional[TracerConfig]
@@ -213,6 +217,9 @@ class HoneyHiveTracerBase:  # pylint: disable=too-many-instance-attributes
         :type session_config: Optional[SessionConfig]
         :param evaluation_config: Evaluation-specific configuration
         :type evaluation_config: Optional[EvaluationConfig]
+        :param api_key: Deprecated classic API key. Also read from HH_API_KEY.
+            Use ingestion_api_key instead.
+        :type api_key: Optional[str]
         :param ingestion_api_key: Ingestion API key (``hh_ingst_``) the tracer
             creates sessions and exports traces with; ``api_key`` is used when
             unset. Also read from HH_INGESTION_API_KEY. A value that is set but

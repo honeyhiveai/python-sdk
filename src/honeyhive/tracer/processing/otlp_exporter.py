@@ -12,6 +12,7 @@ All span processing should be completed by the HoneyHiveSpanProcessor before
 spans reach this exporter, as ReadableSpan objects are immutable.
 """
 
+import base64
 import json
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
@@ -90,13 +91,13 @@ class OTLPJSONExporter(SpanExporter):
     def _to_otlp_any_value(cls, value: Any) -> Dict[str, Any]:
         """Convert a Python attribute value to an OTLP AnyValue JSON dict.
 
-        Maps Python types to the corresponding OTLP AnyValue variant so the
-        backend deserializes into the proper scalar type (int, float, bool,
-        array) instead of coercing everything to a string.
+        Preserve scalar, array, mapping, and byte values through JSON transport.
 
         Note: ``bool`` must be checked before ``int`` because ``bool`` is a
         subclass of ``int`` in Python.
         """
+        if value is None:
+            return {}
         if isinstance(value, bool):
             return {"boolValue": value}
         if isinstance(value, int):
@@ -114,24 +115,25 @@ class OTLPJSONExporter(SpanExporter):
             return {"doubleValue": value}
         if isinstance(value, str):
             return {"stringValue": value}
+        if isinstance(value, bytes):
+            return {"bytesValue": base64.b64encode(value).decode("ascii")}
+        if isinstance(value, Mapping):
+            return {"kvlistValue": {"values": cls._to_otlp_key_values(value)}}
         if isinstance(value, (list, tuple)):
             return {
                 "arrayValue": {"values": [cls._to_otlp_any_value(v) for v in value]}
             }
-        # TODO: serialize JSON to kvlist_value here so it doesnt fall through
-        # to stringValue:
-        # https://opentelemetry.io/docs/specs/otel/common/attribute-type-mapping/#associative-arrays-with-unique-keys
         return {"stringValue": str(value)}
 
     @classmethod
     def _to_otlp_key_values(
-        cls, attributes: Optional[Mapping[str, Any]]
+        cls, attributes: Optional[Mapping[Any, Any]]
     ) -> List[Dict[str, Any]]:
         """Convert a mapping of attributes to an OTLP KeyValue list."""
         if not attributes:
             return []
         return [
-            {"key": key, "value": cls._to_otlp_any_value(value)}
+            {"key": str(key), "value": cls._to_otlp_any_value(value)}
             for key, value in attributes.items()
         ]
 

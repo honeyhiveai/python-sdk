@@ -89,12 +89,15 @@ def main():
     print("2. enrich_session() with user_properties")
     print("3. Event fetching and verification\n")
 
-    # Get API key from environment
-    api_key = os.environ.get("HH_API_KEY")
-    if not api_key:
-        print("⚠️  Warning: HH_API_KEY not set. Using test mode.")
-        print("   Set HH_API_KEY environment variable to test with real API.\n")
-        api_key = "test-key"
+    # Get API keys from environment
+    ingestion_api_key = os.environ.get("HH_INGESTION_API_KEY")
+    if not ingestion_api_key:
+        print("⚠️  Warning: HH_INGESTION_API_KEY not set. Traces will not be sent.")
+        print(
+            "   Set HH_INGESTION_API_KEY environment variable to test with real API.\n"
+        )
+    data_plane_api_key = os.environ.get("HH_DATA_PLANE_API_KEY")
+    project_id = os.environ.get("PROJECT_ID")
 
     source = os.environ.get("HH_SOURCE", "examples")
 
@@ -102,14 +105,18 @@ def main():
     print("📝 Step 1: Initialize Tracer")
     print("-" * 40)
     tracer = HoneyHiveTracer.init(
-        api_key=api_key,
+        ingestion_api_key=ingestion_api_key,
         source=source,
         verbose=True,
     )
     print(f"✓ Tracer initialized (session: {tracer.session_id})\n")
 
     # Initialize API client for fetching events
-    client = HoneyHive(api_key=api_key) if api_key != "test-key" else None
+    client = (
+        HoneyHive(data_plane_api_key=data_plane_api_key)
+        if data_plane_api_key and project_id
+        else None
+    )
 
     # ========================================================================
     # Test 1: enrich_span with user_properties and metrics
@@ -209,9 +216,7 @@ def main():
 
             except Exception as e:
                 print(f"\n  ⚠️  Could not fetch session: {e}")
-                print(
-                    "     This is expected if HH_API_KEY is not set or API is unavailable"
-                )
+                print("     This is expected if the API is unavailable")
     else:
         print("  ⚠️  Could not start session")
 
@@ -245,6 +250,7 @@ def main():
                     events_result = client.events.get_events(
                         filters=filters,
                         limit=10,
+                        project_id=project_id,
                     )
 
                     events = events_result.get("events", [])
@@ -336,9 +342,7 @@ def main():
             import traceback
 
             traceback.print_exc()
-            print(
-                "     This is expected if HH_API_KEY is not set or API is unavailable"
-            )
+            print("     This is expected if the API is unavailable")
 
     # ========================================================================
     # Summary

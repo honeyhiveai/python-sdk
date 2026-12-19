@@ -1574,10 +1574,10 @@ class TestTracerInitialization:
         assert self.mock_tracer._degradation_reasons == []
 
     @patch("honeyhive.tracer.instrumentation.initialization.safe_log")
-    def test__validate_configuration_gracefully_no_credential_names_both_variables(
+    def test__validate_configuration_gracefully_no_credential_names_ingestion_key(
         self, mock_log: Any
     ) -> None:
-        """The degraded-mode warning tells the user both ways to enable export."""
+        """The degraded-mode warning names the ingestion key, not the classic key."""
         self.mock_tracer.config.api_key = None
         self.mock_tracer.config.ingestion_api_key = None
 
@@ -1586,7 +1586,7 @@ class TestTracerInitialization:
         assert self.mock_tracer._degraded_mode is True
         logged = " ".join(str(call) for call in mock_log.call_args_list)
         assert "HH_INGESTION_API_KEY" in logged
-        assert "HH_API_KEY" in logged
+        assert "HH_API_KEY" not in logged
 
     # ========================================================================
     # Tests for _validate_session_id

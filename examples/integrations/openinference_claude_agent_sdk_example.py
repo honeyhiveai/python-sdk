@@ -14,7 +14,7 @@ Run:
     python examples/integrations/openinference_claude_agent_sdk_example.py
 
 Environment:
-    HH_API_KEY
+    HH_INGESTION_API_KEY
     ANTHROPIC_API_KEY
     HH_SOURCE (optional, defaults to "python_sdk_example")
 
@@ -41,7 +41,7 @@ from honeyhive import HoneyHiveTracer
 
 async def main() -> None:
     tracer = HoneyHiveTracer.init(
-        api_key=os.getenv("HH_API_KEY"),
+        ingestion_api_key=os.getenv("HH_INGESTION_API_KEY"),
         session_name="openinference_claude_agent_sdk_example",
         source=os.getenv("HH_SOURCE", "python_sdk_example"),
     )

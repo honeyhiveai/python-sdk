@@ -7,8 +7,8 @@ including configuration management, monitoring, and API testing.
 
 Prerequisites:
 - HoneyHive package installed: pip install honeyhive
-- Environment variables set: HH_API_KEY, etc.
-- Valid HoneyHive API key (get from https://app.honeyhive.ai)
+- Environment variables set: HH_INGESTION_API_KEY, etc.
+- HoneyHive ingestion API key (get from https://app.honeyhive.ai)
 
 This script shows CLI usage patterns and can be run alongside CLI commands.
 """
@@ -28,7 +28,7 @@ def sanitize_output(text: str) -> str:
     text = re.sub(
         r'"api_key": "sk-[^"]*"', '"api_key": "sk_your_openai_key_here"', text
     )
-    text = re.sub(r"HH_API_KEY=[^\s]*", "HH_API_KEY=hh_your_api_key_here", text)
+    text = re.sub(r"(HH_[A-Z_]*API_KEY)=[^\s]*", r"\1=your_api_key_here", text)
     text = re.sub(
         r"OPENAI_API_KEY=[^\s]*", "OPENAI_API_KEY=sk_your_openai_key_here", text
     )
@@ -275,11 +275,11 @@ def check_prerequisites():
         return False
 
     # Check for API key
-    api_key = os.environ.get("HH_API_KEY")
-    if api_key:
-        print("✓ HH_API_KEY environment variable is set")
+    ingestion_api_key = os.environ.get("HH_INGESTION_API_KEY")
+    if ingestion_api_key:
+        print("✓ HH_INGESTION_API_KEY environment variable is set")
     else:
-        print("⚠️  HH_API_KEY not set. Some features may not work.")
+        print("⚠️  HH_INGESTION_API_KEY not set. Some features may not work.")
 
     return True
 
@@ -318,7 +318,7 @@ def main():
         print("✅ Comprehensive help system")
 
         print("\nNext steps:")
-        print("• Set up your environment variables (HH_API_KEY)")
+        print("• Set up your environment variables (HH_INGESTION_API_KEY)")
         print("• Try interactive commands like 'honeyhive trace start'")
         print("• Use 'honeyhive monitor watch' for real-time monitoring")
         print("• Explore 'honeyhive --help' for all available commands")
